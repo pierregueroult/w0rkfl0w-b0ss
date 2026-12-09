@@ -1,0 +1,24 @@
+{
+  "name": "workflow-world-pgboss-example-distributed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nitro dev",
+    "build": "nitro build",
+    "start": "node .output/server/index.mjs"
+  },
+  "dependencies": {
+    "hono": "5.0.0",
+    "nitro": "3.0.261103-rc",
+    "workflow": "5.9.0",
+    "workflow-world-pgboss": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "rolldown": "^1.4.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=22.22"
+  }
+}

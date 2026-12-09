@@ -1,0 +1,68 @@
+{
+  "name": "workflow-world-pgboss",
+  "version": "0.0.0",
+  "description": "A self-hosted Workflow SDK World on PostgreSQL and pg-boss",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pierregueroult/w0rkfl0w-b0ss.git",
+    "directory": "packages/world-pgboss"
+  },
+  "bin": {
+    "workflow-world-pgboss": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-migrations.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p .",
+    "prepack": "node scripts/copy-root-files.mjs"
+  },
+  "dependencies": {
+    "@workflow/errors": "5.2.2",
+    "@workflow/utils": "5.2.0",
+    "@workflow/world": "5.4.2",
+    "@workflow/world-local": "5.6.2",
+    "cbor-x": "1.6.9",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "pg-boss": "12.41.0",
+    "ulid": "3.0.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-metrics": "3.1.2",
+    "@testcontainers/postgresql": "11.14.0",
+    "@types/node": "22.19.21",
+    "@types/pg": "8.23.1",
+    "@workflow/core": "5.9.0",
+    "@workflow/world-testing": "5.1.9",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "workflow": "5.9.0"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

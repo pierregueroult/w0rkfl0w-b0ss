@@ -1,0 +1,24 @@
+{
+  "name": "workflow-world-pgboss-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter workflow-world-pgboss build",
+    "typecheck": "pnpm -r --filter \"./packages/*\" typecheck",
+    "test": "pnpm build && pnpm -r --filter \"./packages/*\" test",
+    "bench": "pnpm build && pnpm --filter @workflow-world-pgboss/bench bench",
+    "bench:quick": "pnpm build && pnpm --filter @workflow-world-pgboss/bench bench:quick",
+    "lint": "pnpm build && oxlint --deny-warnings",
+    "lint:fix": "pnpm build && oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

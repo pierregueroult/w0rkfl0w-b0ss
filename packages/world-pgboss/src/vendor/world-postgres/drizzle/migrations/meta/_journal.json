@@ -1,0 +1,251 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1762873019948,
+      "tag": "0000_cultured_the_anarchist",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1763903867386,
+      "tag": "0001_tricky_sersi",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1764815363008,
+      "tag": "0002_add_expired_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1765900000000,
+      "tag": "0003_add_stream_run_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1765900000001,
+      "tag": "0004_remove_run_pause_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1767723210726,
+      "tag": "0005_add_spec_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1768500000000,
+      "tag": "0006_add_error_cbor",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1769500000000,
+      "tag": "0007_add_waits_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1770000000000,
+      "tag": "0008_migrate_pgboss_to_graphile",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1770500000000,
+      "tag": "0009_add_is_webhook",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1771000000000,
+      "tag": "0010_add_events_entity_creation_unique_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1771500000000,
+      "tag": "0011_add_error_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1775600000000,
+      "tag": "0012_add_is_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1779609600000,
+      "tag": "0013_add_attributes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1780185600000,
+      "tag": "0014_add_attr_set_event_unique_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1782691200000,
+      "tag": "0015_move_enums_to_workflow_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1784937600000,
+      "tag": "0016_add_encryption_public_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1785283200000,
+      "tag": "0017_add_hook_resume_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1785619990000,
+      "tag": "0018_add_hook_token_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1786060800000,
+      "tag": "0019_add_event_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789430400000,
+      "tag": "0020_add_invocations",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1789516800000,
+      "tag": "0021_invocation_identity_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1789603200000,
+      "tag": "0022_invocation_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1789689600000,
+      "tag": "0023_add_hook_claimed_from",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1789776000000,
+      "tag": "0024_add_dynamic_workflow_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1789862400000,
+      "tag": "0025_add_snapshots_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1789948800000,
+      "tag": "0026_add_seq_in_band",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1790035200000,
+      "tag": "0027_timestamps_with_time_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1790121600000,
+      "tag": "0028_add_start_hook_admissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790208000000,
+      "tag": "0029_add_run_job_prefix",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790294400000,
+      "tag": "0030_add_job_lock_holders",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790380800000,
+      "tag": "0031_add_run_delivery_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790467200000,
+      "tag": "0032_add_run_wake_pending",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1790553600000,
+      "tag": "0033_add_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790640000000,
+      "tag": "0034_invocation_snapshot_timestamps_with_time_zone",
+      "breakpoints": true
+    }
+  ]
+}

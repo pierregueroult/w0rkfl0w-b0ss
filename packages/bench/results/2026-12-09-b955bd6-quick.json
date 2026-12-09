@@ -1,0 +1,783 @@
+{
+  "env": {
+    "cpu": "Apple M3 Pro",
+    "cores": 11,
+    "memoryGb": 18,
+    "node": "v26.15.0",
+    "postgres": "PostgreSQL 17.10",
+    "commit": "b955bd6",
+    "worlds": {
+      "pgboss": "workflow-world-pgboss 0.0.0",
+      "postgres": "@workflow/world-postgres 5.5.3"
+    },
+    "profile": "quick",
+    "rounds": 1,
+    "command": "pnpm exec tsx benchmarks/run.ts --profile quick"
+  },
+  "results": [
+    {
+      "scenario": "start-latency",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 20,
+      "completed": 20,
+      "wallMs": 606,
+      "latency": {
+        "n": 20,
+        "p50": 110.037109375,
+        "p95": 138.18115234375,
+        "max": 172.157958984375
+      },
+      "cpuMs": 700,
+      "peakRssKb": 323808,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 634,
+        "xactRollback": 0,
+        "tupInserted": 186,
+        "tupUpdated": 224,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 188416,
+          "workflow_drizzle": 0,
+          "workflow": 188416
+        }
+      },
+      "observerCommits": 2,
+      "clockOffsetMs": 1.507080078125,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "start-latency",
+      "world": "postgres",
+      "complete": true,
+      "runs": 20,
+      "completed": 20,
+      "wallMs": 584,
+      "latency": {
+        "n": 20,
+        "p50": 125.510986328125,
+        "p95": 156.4638671875,
+        "max": 172.989013671875
+      },
+      "cpuMs": 680,
+      "peakRssKb": 321216,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 1037,
+        "xactRollback": 0,
+        "tupInserted": 212,
+        "tupUpdated": 200,
+        "tupDeleted": 40,
+        "schemaBytes": {
+          "graphile_worker": 98304,
+          "workflow_drizzle": 0,
+          "workflow": 270336
+        }
+      },
+      "observerCommits": 2,
+      "clockOffsetMs": 2.074951171875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "throughput",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 100,
+      "completed": 100,
+      "wallMs": 2283,
+      "latency": {
+        "n": 100,
+        "p50": 1180.546875,
+        "p95": 1660.8828125,
+        "max": 1787.90478515625
+      },
+      "extra": {
+        "runsPerSecond": 43.802014892685065,
+        "stepsPerSecond": 131.4060446780552
+      },
+      "cpuMs": 3200,
+      "peakRssKb": 636688,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 3738,
+        "xactRollback": 0,
+        "tupInserted": 1506,
+        "tupUpdated": 1904,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 475136,
+          "workflow_drizzle": 0,
+          "workflow": 868352
+        }
+      },
+      "observerCommits": 14,
+      "clockOffsetMs": 2.827880859375,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "throughput",
+      "world": "postgres",
+      "complete": true,
+      "runs": 100,
+      "completed": 100,
+      "wallMs": 2370,
+      "latency": {
+        "n": 100,
+        "p50": 1201.93701171875,
+        "p95": 1995.598876953125,
+        "max": 2037.7958984375
+      },
+      "extra": {
+        "runsPerSecond": 42.19409282700422,
+        "stepsPerSecond": 126.58227848101265
+      },
+      "cpuMs": 3240,
+      "peakRssKb": 639360,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 6275,
+        "xactRollback": 0,
+        "tupInserted": 1652,
+        "tupUpdated": 1800,
+        "tupDeleted": 200,
+        "schemaBytes": {
+          "graphile_worker": 221184,
+          "workflow_drizzle": 0,
+          "workflow": 983040
+        }
+      },
+      "observerCommits": 15,
+      "clockOffsetMs": 2.178955078125,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "throughput-3-workers",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 100,
+      "completed": 100,
+      "wallMs": 1448,
+      "latency": {
+        "n": 100,
+        "p50": 1146.14111328125,
+        "p95": 1266.217041015625,
+        "max": 1272.10498046875
+      },
+      "extra": {
+        "runsPerSecond": 69.06077348066299,
+        "stepsPerSecond": 207.18232044198896
+      },
+      "cpuMs": 4790,
+      "peakRssKb": 1060320,
+      "peakConnections": 30,
+      "pg": {
+        "xactCommit": 5853,
+        "xactRollback": 3,
+        "tupInserted": 1508,
+        "tupUpdated": 1908,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 442368,
+          "workflow_drizzle": 0,
+          "workflow": 1204224
+        }
+      },
+      "observerCommits": 7,
+      "clockOffsetMs": 2.069091796875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "throughput-3-workers",
+      "world": "postgres",
+      "complete": true,
+      "runs": 100,
+      "completed": 100,
+      "wallMs": 1441,
+      "latency": {
+        "n": 100,
+        "p50": 1003.76513671875,
+        "p95": 1133.197998046875,
+        "max": 1159.316162109375
+      },
+      "extra": {
+        "runsPerSecond": 69.39625260235947,
+        "stepsPerSecond": 208.1887578070784
+      },
+      "cpuMs": 5040,
+      "peakRssKb": 1034704,
+      "peakConnections": 36,
+      "pg": {
+        "xactCommit": 12621,
+        "xactRollback": 0,
+        "tupInserted": 1702,
+        "tupUpdated": 1800,
+        "tupDeleted": 200,
+        "schemaBytes": {
+          "graphile_worker": 278528,
+          "workflow_drizzle": 0,
+          "workflow": 1368064
+        }
+      },
+      "observerCommits": 8,
+      "clockOffsetMs": 1.922119140625,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "timer-resume",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 1256,
+      "latency": {
+        "n": 10,
+        "p50": 6.010009765625,
+        "p95": 16.8349609375,
+        "max": 16.8349609375
+      },
+      "extra": {
+        "endToEndP50Ms": 97.279052734375,
+        "endToEndP95Ms": 179.494140625,
+        "dueTimesSeen": 10
+      },
+      "cpuMs": 550,
+      "peakRssKb": 320528,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 473,
+        "xactRollback": 0,
+        "tupInserted": 136,
+        "tupUpdated": 164,
+        "tupDeleted": 10,
+        "schemaBytes": {
+          "workflow_pgboss": 172032,
+          "workflow_drizzle": 0,
+          "workflow": 221184
+        }
+      },
+      "observerCommits": 36,
+      "clockOffsetMs": 2.35009765625,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "timer-resume",
+      "world": "postgres",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 1267,
+      "latency": {
+        "n": 10,
+        "p50": 7.642822265625,
+        "p95": 25.952880859375,
+        "max": 25.952880859375
+      },
+      "extra": {
+        "endToEndP50Ms": 145.510009765625,
+        "endToEndP95Ms": 179.527099609375,
+        "dueTimesSeen": 10
+      },
+      "cpuMs": 600,
+      "peakRssKb": 316032,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 848,
+        "xactRollback": 0,
+        "tupInserted": 155,
+        "tupUpdated": 154,
+        "tupDeleted": 43,
+        "schemaBytes": {
+          "graphile_worker": 122880,
+          "workflow_drizzle": 0,
+          "workflow": 253952
+        }
+      },
+      "observerCommits": 37,
+      "clockOffsetMs": 1.881103515625,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "hook-resume",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 1837,
+      "latency": {
+        "n": 10,
+        "p50": 1037.802978515625,
+        "p95": 1052.4609375,
+        "max": 1052.4609375
+      },
+      "cpuMs": 990,
+      "peakRssKb": 353056,
+      "peakConnections": 7,
+      "pg": {
+        "xactCommit": 816,
+        "xactRollback": 0,
+        "tupInserted": 206,
+        "tupUpdated": 224,
+        "tupDeleted": 10,
+        "schemaBytes": {
+          "workflow_pgboss": 188416,
+          "workflow_drizzle": 0,
+          "workflow": 286720
+        }
+      },
+      "observerCommits": 42,
+      "clockOffsetMs": 2.240966796875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "hook-resume",
+      "world": "postgres",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 1824,
+      "latency": {
+        "n": 10,
+        "p50": 1038.4638671875,
+        "p95": 1115.033935546875,
+        "max": 1115.033935546875
+      },
+      "cpuMs": 1030,
+      "peakRssKb": 338784,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 1387,
+        "xactRollback": 0,
+        "tupInserted": 224,
+        "tupUpdated": 260,
+        "tupDeleted": 60,
+        "schemaBytes": {
+          "graphile_worker": 114688,
+          "workflow_drizzle": 0,
+          "workflow": 360448
+        }
+      },
+      "observerCommits": 42,
+      "clockOffsetMs": 2.157958984375,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "suspended-load",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 3651,
+      "latency": {
+        "n": 10,
+        "p50": 104.6337890625,
+        "p95": 133.141845703125,
+        "max": 133.141845703125
+      },
+      "extra": {
+        "suspended": 200
+      },
+      "cpuMs": 5540,
+      "peakRssKb": 1094384,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 3577,
+        "xactRollback": 0,
+        "tupInserted": 1696,
+        "tupUpdated": 1314,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 1138688,
+          "workflow_drizzle": 0,
+          "workflow": 827392
+        }
+      },
+      "observerCommits": 37,
+      "clockOffsetMs": 3.9208984375,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "suspended-load",
+      "world": "postgres",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 3730,
+      "latency": {
+        "n": 10,
+        "p50": 93.0029296875,
+        "p95": 119.5478515625,
+        "max": 119.5478515625
+      },
+      "extra": {
+        "suspended": 200
+      },
+      "cpuMs": 5620,
+      "peakRssKb": 1026688,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 5662,
+        "xactRollback": 0,
+        "tupInserted": 1952,
+        "tupUpdated": 1100,
+        "tupDeleted": 420,
+        "schemaBytes": {
+          "graphile_worker": 598016,
+          "workflow_drizzle": 0,
+          "workflow": 974848
+        }
+      },
+      "observerCommits": 47,
+      "clockOffsetMs": 2.35888671875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "idle-cost",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 0,
+      "completed": 0,
+      "wallMs": 5021,
+      "latency": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "extra": {
+        "xactPerSecond": 5.781499202551834
+      },
+      "cpuMs": 30,
+      "peakRssKb": 246816,
+      "peakConnections": 6,
+      "pg": {
+        "xactCommit": 68,
+        "xactRollback": 0,
+        "tupInserted": 6,
+        "tupUpdated": 5,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 32768,
+          "workflow_drizzle": 0,
+          "workflow": 0
+        }
+      },
+      "observerCommits": 3,
+      "clockOffsetMs": 2.240966796875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "idle-cost",
+      "world": "postgres",
+      "complete": true,
+      "runs": 0,
+      "completed": 0,
+      "wallMs": 5018,
+      "latency": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "extra": {
+        "xactPerSecond": 103.92978256533014
+      },
+      "cpuMs": 120,
+      "peakRssKb": 242400,
+      "peakConnections": 11,
+      "pg": {
+        "xactCommit": 583,
+        "xactRollback": 0,
+        "tupInserted": 2,
+        "tupUpdated": 0,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "graphile_worker": 24576,
+          "workflow_drizzle": 0,
+          "workflow": 0
+        }
+      },
+      "observerCommits": 3,
+      "clockOffsetMs": 2.1240234375,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "fan-out",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 20,
+      "completed": 20,
+      "wallMs": 658,
+      "latency": {
+        "n": 20,
+        "p50": 483.49609375,
+        "p95": 507.3720703125,
+        "max": 511.85595703125
+      },
+      "extra": {
+        "runsPerSecond": 30.3951367781155
+      },
+      "cpuMs": 780,
+      "peakRssKb": 365488,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 735,
+        "xactRollback": 0,
+        "tupInserted": 344,
+        "tupUpdated": 391,
+        "tupDeleted": 1,
+        "schemaBytes": {
+          "workflow_pgboss": 180224,
+          "workflow_drizzle": 0,
+          "workflow": 409600
+        }
+      },
+      "observerCommits": 6,
+      "clockOffsetMs": 1.708984375,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "fan-out",
+      "world": "postgres",
+      "complete": true,
+      "runs": 20,
+      "completed": 20,
+      "wallMs": 586,
+      "latency": {
+        "n": 20,
+        "p50": 451.01708984375,
+        "p95": 456.216064453125,
+        "max": 457.0380859375
+      },
+      "extra": {
+        "runsPerSecond": 34.129692832764505
+      },
+      "cpuMs": 750,
+      "peakRssKb": 356912,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 1191,
+        "xactRollback": 0,
+        "tupInserted": 282,
+        "tupUpdated": 280,
+        "tupDeleted": 40,
+        "schemaBytes": {
+          "graphile_worker": 139264,
+          "workflow_drizzle": 0,
+          "workflow": 417792
+        }
+      },
+      "observerCommits": 6,
+      "clockOffsetMs": 1.091064453125,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "crash-recovery",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 50,
+      "completed": 50,
+      "wallMs": 42394,
+      "latency": {
+        "n": 50,
+        "p50": 635.614013671875,
+        "p95": 41672.387939453125,
+        "max": 42148.744873046875
+      },
+      "extra": {
+        "recoveryMs": 41851,
+        "faultMs": 17
+      },
+      "cpuMs": 2920,
+      "peakRssKb": 567984,
+      "peakConnections": 20,
+      "pg": {
+        "xactCommit": 2574,
+        "xactRollback": 5,
+        "tupInserted": 828,
+        "tupUpdated": 1120,
+        "tupDeleted": 26,
+        "schemaBytes": {
+          "workflow_pgboss": 278528,
+          "workflow_drizzle": 0,
+          "workflow": 737280
+        }
+      },
+      "observerCommits": 413,
+      "clockOffsetMs": 0.908935546875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "crash-recovery",
+      "world": "postgres",
+      "complete": false,
+      "runs": 50,
+      "completed": 25,
+      "wallMs": 180430,
+      "latency": {
+        "n": 25,
+        "p50": 619.756103515625,
+        "p95": 636.071044921875,
+        "max": 646.14697265625
+      },
+      "extra": {
+        "recoveryMs": 375,
+        "faultMs": 9
+      },
+      "cpuMs": 5060,
+      "peakRssKb": 558416,
+      "peakConnections": 23,
+      "pg": {
+        "xactCommit": 20319,
+        "xactRollback": 5,
+        "tupInserted": 650,
+        "tupUpdated": 571,
+        "tupDeleted": 51,
+        "schemaBytes": {
+          "graphile_worker": 188416,
+          "workflow_drizzle": 0,
+          "workflow": 606208
+        }
+      },
+      "observerCommits": 1749,
+      "clockOffsetMs": 2.22607421875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "postgres-restart",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 50,
+      "completed": 50,
+      "wallMs": 3981,
+      "latency": {
+        "n": 50,
+        "p50": 3588.97412109375,
+        "p95": 3839.718994140625,
+        "max": 3853.297119140625
+      },
+      "extra": {
+        "recoveryMs": 766,
+        "faultMs": 2480
+      },
+      "cpuMs": 2350,
+      "peakRssKb": 454144,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": null,
+        "xactRollback": null,
+        "tupInserted": null,
+        "tupUpdated": null,
+        "tupDeleted": null,
+        "schemaBytes": {
+          "workflow_pgboss": 253952,
+          "workflow_drizzle": 0,
+          "workflow": 589824
+        }
+      },
+      "observerCommits": 14,
+      "clockOffsetMs": 2.549072265625,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "postgres-restart",
+      "world": "postgres",
+      "complete": false,
+      "runs": 50,
+      "completed": 23,
+      "wallMs": 181223,
+      "latency": {
+        "n": 23,
+        "p50": 1214.368896484375,
+        "p95": 1262.47705078125,
+        "max": 1266.14599609375
+      },
+      "extra": {
+        "recoveryMs": 309,
+        "faultMs": 906
+      },
+      "cpuMs": 3780,
+      "peakRssKb": 312176,
+      "peakConnections": 11,
+      "pg": {
+        "xactCommit": null,
+        "xactRollback": null,
+        "tupInserted": null,
+        "tupUpdated": null,
+        "tupDeleted": null,
+        "schemaBytes": {
+          "graphile_worker": 163840,
+          "workflow_drizzle": 0,
+          "workflow": 557056
+        }
+      },
+      "observerCommits": 1734,
+      "clockOffsetMs": 2.39794921875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "retries",
+      "world": "pgboss",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 2502,
+      "latency": {
+        "n": 10,
+        "p50": 2430.4580078125,
+        "p95": 2458.06201171875,
+        "max": 2458.06201171875
+      },
+      "cpuMs": 790,
+      "peakRssKb": 297328,
+      "peakConnections": 10,
+      "pg": {
+        "xactCommit": 600,
+        "xactRollback": 0,
+        "tupInserted": 166,
+        "tupUpdated": 214,
+        "tupDeleted": 0,
+        "schemaBytes": {
+          "workflow_pgboss": 212992,
+          "workflow_drizzle": 0,
+          "workflow": 303104
+        }
+      },
+      "observerCommits": 25,
+      "clockOffsetMs": 1.951904296875,
+      "failedStarts": 0
+    },
+    {
+      "scenario": "retries",
+      "world": "postgres",
+      "complete": true,
+      "runs": 10,
+      "completed": 10,
+      "wallMs": 2504,
+      "latency": {
+        "n": 10,
+        "p50": 2424.494140625,
+        "p95": 2436.9501953125,
+        "max": 2436.9501953125
+      },
+      "cpuMs": 830,
+      "peakRssKb": 289872,
+      "peakConnections": 12,
+      "pg": {
+        "xactCommit": 1206,
+        "xactRollback": 0,
+        "tupInserted": 197,
+        "tupUpdated": 200,
+        "tupDeleted": 40,
+        "schemaBytes": {
+          "graphile_worker": 147456,
+          "workflow_drizzle": 0,
+          "workflow": 335872
+        }
+      },
+      "observerCommits": 25,
+      "clockOffsetMs": 0.881103515625,
+      "failedStarts": 0
+    }
+  ]
+}

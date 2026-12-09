@@ -1,0 +1,9 @@
+node_modules
+dist
+.env*
+spike/
+
+# Copied from the repository root when the package is packed.
+packages/world-pgboss/README.md
+packages/world-pgboss/LICENSE
+packages/world-pgboss/NOTICE

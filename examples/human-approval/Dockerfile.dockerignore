@@ -1,0 +1,20 @@
+# The build context is the repository root: send only what the image needs.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/world-pgboss
+packages/world-pgboss/node_modules
+packages/world-pgboss/dist
+!packages/bench/package.json
+!examples/basic/package.json
+!examples/distributed/package.json
+!examples/human-approval/package.json
+!examples/human-approval
+examples/human-approval/node_modules
+examples/human-approval/.next
+examples/human-approval/.swc
+examples/human-approval/app/.well-known
+examples/human-approval/next-env.d.ts
+examples/human-approval/.env

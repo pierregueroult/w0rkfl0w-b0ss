@@ -1,0 +1,29 @@
+{
+  "name": "@workflow-world-pgboss/bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Compares workflow-world-pgboss with @workflow/world-postgres under load and faults",
+  "type": "module",
+  "scripts": {
+    "bench": "tsx run.ts --profile full",
+    "bench:quick": "tsx run.ts --profile quick",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "11.14.0",
+    "@types/node": "22.19.21",
+    "@types/pg": "8.23.1",
+    "@workflow/core": "5.9.0",
+    "@workflow/world": "5.4.2",
+    "@workflow/world-postgres": "5.5.3",
+    "@workflow/world-testing": "5.1.9",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "ulid": "3.0.2",
+    "vitest": "5.1.2",
+    "workflow": "5.9.0",
+    "workflow-world-pgboss": "workspace:*"
+  }
+}

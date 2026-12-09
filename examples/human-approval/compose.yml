@@ -1,0 +1,53 @@
+# cp .env.example .env (set APPROVER_TOKEN), then: docker compose up --build
+name: workflow-example-human-approval
+
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: examples/human-approval/Dockerfile
+  environment:
+    WORKFLOW_PGBOSS_DATABASE_URL: postgres://workflow:workflow@postgres:5432/workflow
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: workflow
+      POSTGRES_PASSWORD: workflow
+      POSTGRES_DB: workflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workflow -d workflow"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # One-shot: creates or upgrades the World's schema, then exits.
+  migrate:
+    <<: *app
+    command: ["node_modules/.bin/workflow-world-pgboss", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    environment:
+      WORKFLOW_PGBOSS_DATABASE_URL: postgres://workflow:workflow@postgres:5432/workflow
+      # Who may decide: the decision route refuses every caller without it.
+      APPROVER_TOKEN: ${APPROVER_TOKEN:?set APPROVER_TOKEN, see .env.example}
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 40

@@ -1,0 +1,81 @@
+# One image, three roles: the producer serves the HTTP API and starts runs,
+# the two workers run them. Kill a worker mid-run: the other one finishes it.
+#   docker compose up --build
+#   docker compose kill worker-1
+name: workflow-example-distributed
+
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: examples/distributed/Dockerfile
+  environment: &app-env
+    WORKFLOW_PGBOSS_DATABASE_URL: postgres://workflow:workflow@postgres:5432/workflow
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+      ]
+    interval: 3s
+    timeout: 5s
+    retries: 40
+
+x-worker: &worker
+  <<: *app
+  environment:
+    <<: *app-env
+    WORKFLOW_PGBOSS_MODE: worker
+    # A dead worker's job is failed, then retried elsewhere, once its heartbeat
+    # lapses: the floor (10 s) and a quick monitor make the takeover fast.
+    WORKFLOW_PGBOSS_HEARTBEAT_SECONDS: "10"
+    WORKFLOW_PGBOSS_MONITOR_SECONDS: "2"
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: workflow
+      POSTGRES_PASSWORD: workflow
+      POSTGRES_DB: workflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workflow -d workflow"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # One-shot: creates or upgrades the World's schema, then exits.
+  migrate:
+    <<: *app
+    command: ["node_modules/.bin/workflow-world-pgboss", "migrate"]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Starts runs and reads them; consumes no message.
+  producer:
+    <<: *app
+    environment:
+      <<: *app-env
+      WORKFLOW_PGBOSS_MODE: producer
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Each worker delivers the messages it claims to its own HTTP server
+  # (127.0.0.1:$PORT), so it runs the same app, without a published port.
+  worker-1:
+    <<: *worker
+    hostname: worker-1
+
+  worker-2:
+    <<: *worker
+    hostname: worker-2

@@ -1,0 +1,7 @@
+workflow-world-pgboss
+
+This product includes software from @workflow/world-postgres
+(https://github.com/vercel/workflow, packages/world-postgres),
+copied at commit 8261dfd4d into src/vendor/world-postgres/.
+Copyright Vercel, Inc. Licensed under the Apache License, Version 2.0.
+Changes to the copied files are listed in docs/upstream-divergences.md.

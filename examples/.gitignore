@@ -1,0 +1,11 @@
+node_modules
+.output
+.nitro
+.next
+next-env.d.ts
+*.tsbuildinfo
+# The repository ignores .env*: keep the examples' templates.
+!.env.example
+.swc
+# Written by `next dev`.
+human-approval/AGENTS.md
