@@ -1,6 +1,6 @@
 {
   "name": "workflow-world-pgboss",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A self-hosted Workflow SDK World on PostgreSQL and pg-boss",
   "license": "Apache-2.0",
   "repository": {
