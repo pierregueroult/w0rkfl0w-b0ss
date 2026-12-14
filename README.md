@@ -1,5 +1,7 @@
 # workflow-world-pgboss
 
+[![npm](https://img.shields.io/npm/v/workflow-world-pgboss)](https://www.npmjs.com/package/workflow-world-pgboss)
+
 A "World" (storage and queue backend) for the [Workflow SDK](https://workflow-sdk.dev) that runs on PostgreSQL and [pg-boss](https://github.com/timgit/pg-boss) 12.41.0. PostgreSQL is the only infrastructure it needs.
 
 - Storage and streaming are a copy of `@workflow/world-postgres` 5.5.3 (see [docs/upstream-divergences.md](docs/upstream-divergences.md)).
