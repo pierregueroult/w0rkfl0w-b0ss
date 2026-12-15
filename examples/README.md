@@ -14,7 +14,7 @@ Three runnable apps on `workflow-world-pgboss`, each with its own Docker Compose
 ```bash
 cd examples/basic
 docker compose up --build
-curl -X POST localhost:3000/api/runs -H 'content-type: application/json' -d '{"name":"Auberge de Marnegrise"}'
+curl -X POST localhost:3000/api/runs -H 'content-type: application/json' -d '{"orderId":"ord_1001"}'
 curl localhost:3000/api/runs/<runId>
 docker compose down -v
 ```
@@ -32,7 +32,7 @@ instead.
   host but Docker.
 - **Local run**: `pnpm install && pnpm build` at the repository root, then run the example from its folder.
 
-Versions: `workflow` 5.9.0 (the SDK line this World targets), Nitro 3.0.261103-rc (Nitro v3 has no
+Versions: `workflow` 5.11.0 (the SDK line this World targets), Nitro 3.0.261103-rc (Nitro v3 has no
 stable release yet; this is its `latest` tag, as the SDK's Nitro and Hono guides use), Next.js 16.5.1,
 React 19.3.1, Hono 5.0.0, Node.js 22 (`node:22.23.5-bookworm-slim`), pnpm 12.28.0.
 

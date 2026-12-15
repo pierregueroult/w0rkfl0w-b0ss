@@ -37,7 +37,7 @@ Example:
 
 ```sh
 WORKFLOW_TARGET_WORLD=workflow-world-pgboss
-WORKFLOW_PGBOSS_DATABASE_URL=postgres://workflow:secret@db.internal:5432/brumelonde
+WORKFLOW_PGBOSS_DATABASE_URL=postgres://workflow:secret@db.internal:5432/shop
 WORKFLOW_PGBOSS_MODE=worker
 WORKFLOW_PGBOSS_CONCURRENCY=20
 WORKFLOW_PGBOSS_HEARTBEAT_SECONDS=30

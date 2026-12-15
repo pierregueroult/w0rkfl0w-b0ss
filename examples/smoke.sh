@@ -110,14 +110,14 @@ wait_completed() {
 
 smoke_basic() {
   local run_id
-  run_id="$(start_run /api/runs '{"name":"Auberge de Marnegrise"}')"
+  run_id="$(start_run /api/runs '{"orderId":"ord_1001"}')"
   log "started $run_id"
   wait_completed "$base_url/api/runs/$run_id"
 }
 
 smoke_human_approval() {
   local response run_id request_id code deadline auth="authorization: Bearer $APPROVER_TOKEN"
-  response="$(post_json /api/approvals '{"customer":"Hôtel Brumelonde & Spa","amount":1250}')"
+  response="$(post_json /api/approvals '{"orderId":"ord_3001","amount":1250}')"
   run_id="$(json_field runId <<<"$response")"
   request_id="$(json_field requestId <<<"$response")"
   [[ -n "$run_id" && -n "$request_id" ]] || fail "unexpected response: $response"
@@ -165,16 +165,16 @@ json_number() {
   { grep -o "\"${field}\":[0-9]*" || true; } | head -n 1 | cut -d ':' -f 2
 }
 
-# Several runs queue for one suite behind experimental_lock() at concurrency 1,
-# on both workers: each must complete, and no two may hold the suite at once.
+# Several runs queue for the shop's one stock behind experimental_lock() at concurrency 1,
+# on both workers: each must complete, and no two may hold the stock at once.
 smoke_lock() {
-  local run_ids=() run_id response holds=() previous_end=0 start end nights body
-  for nights in 1 2 3 4; do
-    body="$(printf '{"customer":"Hôtel Vaulnaire","nights":%d}' "$nights")"
-    run_id="$(start_run /api/suite-runs "$body")"
+  local run_ids=() run_id response holds=() previous_end=0 start end quantity body
+  for quantity in 1 2 3 4; do
+    body="$(printf '{"orderId":"ord_200%d","item":"desk lamp","quantity":%d}' "$quantity" "$quantity")"
+    run_id="$(start_run /api/stock-reservations "$body")"
     run_ids+=("$run_id")
   done
-  log "started ${#run_ids[@]} runs on the suite lock"
+  log "started ${#run_ids[@]} runs on the stock lock"
   for run_id in "${run_ids[@]}"; do
     wait_completed "$base_url/api/runs/$run_id"
     response="$(curl --silent "$base_url/api/runs/$run_id")"
@@ -184,7 +184,7 @@ smoke_lock() {
     holds+=("$start $end $(json_field worker <<<"$response")")
   done
   while read -r start end worker; do
-    ((start >= previous_end)) || fail "two runs held the suite at once (a hold starts at $start, before $previous_end)"
+    ((start >= previous_end)) || fail "two runs held the stock at once (a hold starts at $start, before $previous_end)"
     previous_end=$end
     log "hold $start-$end on $worker"
   done < <(printf '%s\n' "${holds[@]}" | sort -n)
@@ -197,7 +197,7 @@ smoke_distributed() {
   smoke_lock
   # Only worker-1 consumes while the run starts, so the run is in its hands.
   compose stop worker-2 >/dev/null 2>&1
-  run_id="$(start_run /api/runs '{"customer":"Hôtel Vaulnaire","nights":3}')"
+  run_id="$(start_run /api/runs '{"orderId":"ord_2101","item":"desk lamp","quantity":3}')"
   log "started $run_id with worker-1 alone"
   # Each step works about 4 s: at 6 s worker-1 is in the middle of the second one.
   sleep 6

@@ -5,7 +5,7 @@
 The World never changes the schema at runtime. Run the CLI first, against the same database and schema as the app:
 
 ```sh
-WORKFLOW_PGBOSS_DATABASE_URL=postgres://workflow:secret@db.internal:5432/brumelonde \
+WORKFLOW_PGBOSS_DATABASE_URL=postgres://workflow:secret@db.internal:5432/shop \
   npx workflow-world-pgboss migrate
 ```
 
