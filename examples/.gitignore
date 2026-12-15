@@ -9,3 +9,5 @@ next-env.d.ts
 .swc
 # Written by `next dev`.
 human-approval/AGENTS.md
+# Written by the workflow build (@workflow/builders adds /.swc to each app's .gitignore).
+*/.gitignore

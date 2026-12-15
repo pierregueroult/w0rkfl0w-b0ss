@@ -10,7 +10,14 @@ import { createRecovery, type RecoveryReport } from "./recovery.js";
 import { createTelemetry } from "./telemetry.js";
 import { resolveJobPrefix } from "./vendor/world-postgres/config.js";
 import { createClient } from "./vendor/world-postgres/drizzle/index.js";
+import { createKeyListResolver, toWorldKeyFunction } from "./vendor/world-postgres/encryption.js";
 import { createPurgeBackstopTask, setPurgeBackstopBoss, worldPurgeTask } from "./vendor/world-postgres/retention.js";
+import {
+  createRetentionSweepTask,
+  RETENTION_SWEEP_CRON,
+  resolveRetentionPolicy,
+  worldRetentionSweepTask,
+} from "./vendor/world-postgres/retention-sweep.js";
 import { createRunEventsFeed } from "./vendor/world-postgres/run-events.js";
 import { createRunStatusListener } from "./vendor/world-postgres/run-status.js";
 import { createSnapshotsStorage } from "./vendor/world-postgres/snapshots.js";
@@ -76,8 +83,20 @@ function isBossSchemaError(error: unknown): boolean {
  * The World the Workflow SDK loads (`WORKFLOW_TARGET_WORLD=workflow-world-pgboss`).
  * Reads its configuration from `WORKFLOW_PGBOSS_*`, then `overrides`.
  */
+/**
+ * The World's `getEncryptionKeyForRun()`, or `undefined` when encryption is off.
+ * resolveConfig has already refused a callback given with a key list, and a malformed list.
+ */
+function resolveEncryptionKeyFunction(config: WorldConfig) {
+  if (config.getEncryptionKeyForRun) return toWorldKeyFunction(config.getEncryptionKeyForRun);
+  if (config.encryptionKeys === undefined || config.encryptionKeys.length === 0) return undefined;
+  return toWorldKeyFunction(createKeyListResolver(config.encryptionKeys));
+}
+
 export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
   const config = resolveConfig(process.env, overrides);
+  // Before anything opens a connection.
+  const getEncryptionKeyForRun = resolveEncryptionKeyFunction(config);
   const pool = createOwnedPool(config);
   const boss = new PgBoss({
     connectionString: config.connectionString,
@@ -101,6 +120,10 @@ export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
   };
   const drizzle = createClient(pool);
   const telemetry = createTelemetry();
+  // The app's base prefix, whichever deployment this process is: the scope of the retention sweep.
+  const appPrefix = resolveJobPrefix({ jobPrefix: config.jobPrefix });
+  // resolveConfig validated the days; an empty env keeps the upstream variables out (see config.ts).
+  const retentionPolicy = resolveRetentionPolicy(config, {});
   const queue = createPgBossQueue({
     boss,
     pool,
@@ -108,6 +131,13 @@ export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
     authKey: queueAuthKey,
     purgeTask: createPurgeBackstopTask(drizzle),
     telemetry,
+    ...(retentionPolicy && {
+      retentionSweep: {
+        name: worldRetentionSweepTask(config),
+        cron: RETENTION_SWEEP_CRON,
+        run: createRetentionSweepTask(drizzle, retentionPolicy, appPrefix),
+      },
+    }),
   });
 
   const runStatusListener = createRunStatusListener(pool);
@@ -120,6 +150,8 @@ export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
     events: withTransportErrors(
       createEventsStorage(drizzle, {
         jobPrefix: resolveJobPrefix(config),
+        // The app a run belongs to, whichever deployment created it: the scope of the retention sweep.
+        appPrefix,
         purgeTask: worldPurgeTask(config),
         runEventsFeed,
         // Shared by every deployment of the app, as upstream.
@@ -140,7 +172,12 @@ export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
     hookResumeDedup: true,
     hookForceClaim: true,
     inBandFence: true,
+    // Stored with the fenced event (migration 0036) and read back with it.
+    consumedThrough: true,
     rateLimits: true,
+    // experimental_lock(): decided in the fenced write's transaction (locks.ts). Handoff
+    // wakes and backstop timers are ordinary queue messages; no lockTicks, no batch write.
+    locks: true,
     ...(config.deploymentId !== undefined ? { deploymentAffinity: true as const } : {}),
   } satisfies WorldCapabilities;
 
@@ -176,8 +213,10 @@ export function createWorld(overrides: Partial<WorldConfig> = {}): PgBossWorld {
     specVersion: mintedSpecVersion(process.env, {
       inBandFence: capabilities.inBandFence,
       rateLimits: capabilities.rateLimits,
+      locks: capabilities.locks,
     }),
     capabilities,
+    ...(getEncryptionKeyForRun && { getEncryptionKeyForRun }),
     ...storage,
     events: {
       ...storage.events,

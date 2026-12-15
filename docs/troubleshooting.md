@@ -12,10 +12,21 @@ A configuration value is rejected (`ConfigError`, `packages/world-pgboss/src/con
 - `WORKFLOW_PGBOSS_MAX_POOL_SIZE`: the minimum is 4.
 - `WORKFLOW_PGBOSS_QUEUE_AUTH_KEY`: expected 43 base64url characters.
 - `WORKFLOW_PGBOSS_DEPLOYMENT_ID`: invalid characters, too long for the job prefix, or `postgres`.
+- `WORKFLOW_PGBOSS_ENCRYPTION_KEYS`: not a JSON array of `{ id, from, key }` (whitespace alone included), an empty list (`[]`: leave the variable unset to store data unencrypted), a key that is not 32 bytes of base64, a duplicate id or `from`. The message names the entry's id. `getEncryptionKeyForRun is also set` means the key list and a callback were both given: keep one.
+- `WORKFLOW_PGBOSS_DATA_RETENTION_DAYS` or `WORKFLOW_PGBOSS_METADATA_RETENTION_DAYS`: expected a positive number of days.
+- `WORKFLOW_POSTGRES_... is set but not read by this World`: an `@workflow/world-postgres` variable for encryption or retention is set without its `WORKFLOW_PGBOSS_*` counterpart. Rename it.
 
 ## `The workflow database is not ready (...): run npx workflow-world-pgboss migrate`
 
 `start()` found a missing schema piece: no pg-boss schema of this version, no storage migrations, a storage migration missing, or no `queue_auth_key` table. Run the migrate command with the same variables as the app, then restart. After an upgrade of this package, run it again. See [deployment.md](deployment.md).
+
+## Runs fail on some workers after an upgrade
+
+During a rolling upgrade from 0.1.0, a run minted at spec 11 by a 0.2.0 process fails on a 0.1.0 worker, whose SDK reads spec 10 at most, and is retried until a 0.2.0 worker takes it. Set `WORKFLOW_SPEC_VERSION=10` on every process until none runs 0.1.0 (see [deployment.md](deployment.md)).
+
+## `migrate` fails with a lock timeout
+
+Migrations `0035` and `0036` wait at most 10 s for their table locks. Run `migrate` again; nothing of the failed migration was applied.
 
 ## Runs start but nothing is delivered
 

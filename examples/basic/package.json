@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "nitro": "3.0.261103-rc",
-    "workflow": "5.9.0",
+    "workflow": "5.11.0",
     "workflow-world-pgboss": "workspace:*"
   },
   "devDependencies": {

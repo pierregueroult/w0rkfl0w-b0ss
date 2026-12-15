@@ -24,7 +24,9 @@ const CAPABILITIES: WorldCapabilities = {
   hookResumeDedup: true,
   hookForceClaim: true,
   inBandFence: true,
+  consumedThrough: true,
   rateLimits: true,
+  locks: true,
 };
 
 let postgres: RunningPostgres;

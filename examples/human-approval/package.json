@@ -11,7 +11,7 @@
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "workflow": "5.9.0",
+    "workflow": "5.11.0",
     "workflow-world-pgboss": "workspace:*"
   },
   "devDependencies": {

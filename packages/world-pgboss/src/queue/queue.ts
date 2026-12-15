@@ -21,6 +21,7 @@ import type { ConnectionOptions, Job, PgBoss, SendOptions } from "pg-boss";
 import { ulid } from "ulid";
 import type { WorldConfig } from "../config.js";
 import { assertValidDeploymentId, UNPINNED_DEPLOYMENT_ID } from "../vendor/world-postgres/config.js";
+import { retryOnConnectionLoss } from "../vendor/world-postgres/transport-errors.js";
 import { deliverOverHttp, type DeliveryResult } from "./delivery.js";
 import { deliveryToken, guardLiveDeliveries } from "./live-delivery.js";
 import { createDispatcher, type Dispatcher, type JobOutcome } from "./dispatcher.js";
@@ -35,6 +36,7 @@ import {
 import { deadLetterQueueName, flowQueueName, purgeQueueName } from "./names.js";
 import { createTelemetry, type DeliveryOutcome, type MessageKind, type Telemetry } from "../telemetry.js";
 import { createPurgeQueue } from "./purge-queue.js";
+import { createRetentionQueue } from "./retention-queue.js";
 import { listenHubFor } from "../listen-hub.js";
 import { createWakeListener, notifyChannel, type WakeListener } from "./wake-listener.js";
 
@@ -58,6 +60,12 @@ export interface PgBossQueueOptions {
   purgeTask?: (payload: unknown) => Promise<void>;
   /** Metrics and spans; none when not given. */
   telemetry?: Telemetry;
+  /**
+   * The retention sweep: scheduled and worked by a consuming process when
+   * given. pg-boss claims each cron slot once per schema, so many processes
+   * keep one schedule and one tick.
+   */
+  retentionSweep?: { name: string; cron: string; run(): Promise<void> };
 }
 
 /** Spike values (see the spike report): about 2 hours of backoff before the DLQ. */
@@ -161,7 +169,7 @@ function jobOf(queueName: ValidQueueName, message: QueuePayload, opts: QueueOpti
 }
 
 export function createPgBossQueue(options: PgBossQueueOptions) {
-  const { boss, pool, config, authKey, purgeTask } = options;
+  const { boss, pool, config, authKey, purgeTask, retentionSweep } = options;
   const telemetry = options.telemetry ?? createTelemetry(() => Promise.reject(new Error("no telemetry")));
   const ownQueue = flowQueueName(config.jobPrefix, config.deploymentId);
   const ownDeploymentId = config.deploymentId ?? UNPINNED_DEPLOYMENT_ID;
@@ -180,6 +188,24 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
   let dispatcher: Dispatcher | undefined;
   let wakeListener: WakeListener | undefined;
   let purgeWorkerId: string | undefined;
+  let sweepWorkerId: string | undefined;
+
+  async function stopConsuming(timeoutMs = DEFAULT_STOP_TIMEOUT_MS): Promise<void> {
+    const flows = dispatcher;
+    const listener = wakeListener;
+    const purgeId = purgeWorkerId;
+    const sweepId = sweepWorkerId;
+    dispatcher = undefined;
+    wakeListener = undefined;
+    purgeWorkerId = undefined;
+    sweepWorkerId = undefined;
+    await Promise.all([
+      flows?.stop(timeoutMs),
+      listener?.close(),
+      purgeId ? boss.offWork(purgeQueueName(config.jobPrefix), { id: purgeId }) : undefined,
+      sweepId && retentionSweep ? boss.offWork(retentionSweep.name, { id: sweepId }) : undefined,
+    ]);
+  }
 
   /** Tells this process's dispatcher about a job it just put on its own queue. */
   function announce(target: string, delaySeconds: number | undefined): void {
@@ -316,9 +342,24 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
     return deliverOverHttp(new URL(route, `http://127.0.0.1:${config.port}`), headers, body, signal);
   }
 
+  /**
+   * A settle transaction tried again while PostgreSQL is out of reach, up to the claim's heartbeat
+   * (as the dispatcher's own settles) or until `signal` ends the claim. Safe to repeat: its fenced
+   * complete matches nothing once a try has committed, and the transaction then sends nothing.
+   */
+  function settleSurvivingRestarts<R>(signal: AbortSignal, work: (db: IDatabase) => Promise<R>): Promise<R> {
+    return retryOnConnectionLoss(() => inTransaction(pool, work), {
+      forMs: config.heartbeatSeconds * 1000,
+      signal,
+      unref: true,
+    });
+  }
+
   /** Fenced complete of `job` and send of its continuation, in one transaction. */
-  async function continueMessage(job: Job<JobData>, timeoutSeconds: number): Promise<void> {
-    const sent = await inTransaction(pool, async (db) => {
+  async function continueMessage(job: Job<JobData>, timeoutSeconds: number, signal: AbortSignal): Promise<void> {
+    // A try that committed before its reply was lost returns false here: no wake is announced,
+    // and the continuation is fetched at the next poll.
+    const sent = await settleSurvivingRestarts(signal, async (db) => {
       const done = await boss.complete(job.name, job, null, { db });
       // The claim was lost: whoever holds the message now delivers it.
       if (done.affected === 0) return false;
@@ -334,8 +375,8 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
   }
 
   /** A refused delivery touched no run: park it in the DLQ, fenced by the claim. */
-  async function deadLetter(job: Job<JobData>): Promise<void> {
-    await inTransaction(pool, async (db) => {
+  async function deadLetter(job: Job<JobData>, signal: AbortSignal): Promise<void> {
+    await settleSurvivingRestarts(signal, async (db) => {
       const done = await boss.complete(job.name, job, null, { db });
       if (done.affected === 0) return;
       await boss.send(deadLetterQueueName(job.name), job.data, { db, singletonKey: job.data.key });
@@ -395,7 +436,7 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
     }
     if (isQueueAuthRefusal(response)) {
       if (job.retryCount + 1 >= AUTH_REFUSALS_BEFORE_DLQ) {
-        await deadLetter(job);
+        await deadLetter(job, signal);
         return { job: "settled", delivery: "dead_lettered" };
       }
       throw new DeliveryRefusedError("delivery refused: the app did not accept the queue key");
@@ -408,7 +449,7 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
       if (job.data.orchestrator && job.data.runId) await clearWakePending(job.data.runId);
       return { job: "complete", delivery: "completed" };
     }
-    await continueMessage(job, timeoutSeconds);
+    await continueMessage(job, timeoutSeconds, signal);
     return { job: "settled", delivery: "completed" };
   }
 
@@ -461,34 +502,25 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
         });
         await wakeListener.start();
       }
-      if (purgeTask) {
-        try {
+      try {
+        if (purgeTask) {
           purgeWorkerId = await boss.work(purgeQueueName(config.jobPrefix), { batchSize: 1 }, async ([job]) => {
             if (job) await purgeTask(job.data);
           });
-        } catch (error) {
-          // A half-started consumer would make the next start() return early, without its purge worker.
-          const listener = wakeListener;
-          dispatcher = undefined;
-          wakeListener = undefined;
-          await Promise.all([flows.stop(0), listener?.close()]);
-          throw error;
         }
+        if (retentionSweep) {
+          await createRetentionQueue(boss, retentionSweep.name);
+          // Never unscheduled: a process without retention leaves another's schedule alone.
+          await boss.schedule(retentionSweep.name, retentionSweep.cron);
+          sweepWorkerId = await boss.work(retentionSweep.name, { batchSize: 1 }, async () => retentionSweep.run());
+        }
+      } catch (error) {
+        // A half-started consumer would make the next start() return early, without its workers.
+        await stopConsuming(0);
+        throw error;
       }
     },
-    async stopConsuming(timeoutMs = DEFAULT_STOP_TIMEOUT_MS): Promise<void> {
-      const flows = dispatcher;
-      const listener = wakeListener;
-      const purgeId = purgeWorkerId;
-      dispatcher = undefined;
-      wakeListener = undefined;
-      purgeWorkerId = undefined;
-      await Promise.all([
-        flows?.stop(timeoutMs),
-        listener?.close(),
-        purgeId ? boss.offWork(purgeQueueName(config.jobPrefix), { id: purgeId }) : undefined,
-      ]);
-    },
+    stopConsuming,
   } satisfies Queue & Record<string, unknown>;
 }
 

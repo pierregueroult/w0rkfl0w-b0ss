@@ -1,6 +1,6 @@
 # human-approval (Next.js)
 
-A purchase that waits for a person's decision ([`workflows/purchase-approval.ts`](workflows/purchase-approval.ts)),
+An order of a fictional online shop that waits for a person's approval ([`workflows/purchase-approval.ts`](workflows/purchase-approval.ts)),
 on Next.js with `withWorkflow`, as in the SDK's [Next.js guide](https://workflow-sdk.dev/docs/getting-started/next).
 
 The workflow creates a hook with the token `approval:<requestId>`, awaits `hook.getConflict()` so the hook
@@ -14,7 +14,7 @@ shorter than 16 characters. A hook made with `createHook` (not `createWebhook`) 
 the public `/.well-known/workflow/v1/webhook/:token` route; the smoke test checks it.
 
 - [`instrumentation.ts`](instrumentation.ts) calls `world.start()` at boot (Node.js runtime only).
-- `POST /api/approvals` with `{"customer": "<name>", "amount": <number>}` returns `requestId` and `runId`.
+- `POST /api/approvals` with `{"orderId": "<order id>", "amount": <number>}` returns `requestId` and `runId`.
 - `GET /api/approvals/:requestId` (approver token) returns whether the request still waits for a decision.
 - `POST /api/approvals/:requestId/decision` (approver token) with `{"approved": true|false, "approver"?: "<name>"}`
   resumes the hook; 404 when no decision is pending.
@@ -28,7 +28,7 @@ cp .env.example .env   # then set APPROVER_TOKEN, e.g. openssl rand -base64 32
 docker compose up --build
 
 curl -X POST localhost:3000/api/approvals -H 'content-type: application/json' \
-  -d '{"customer":"Hôtel Brumelonde & Spa","amount":1250}'
+  -d '{"orderId":"ord_3001","amount":1250}'
 curl -X POST localhost:3000/api/approvals/<requestId>/decision \
   -H "authorization: Bearer $APPROVER_TOKEN" -H 'content-type: application/json' \
   -d '{"approved":true,"approver":"Camille Vasseur"}'

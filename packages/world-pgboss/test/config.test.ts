@@ -17,6 +17,9 @@ function configErrorOf(fn: () => unknown): ConfigError {
   throw new Error("expected a ConfigError");
 }
 
+const keyList = (key: string) => JSON.stringify([{ id: "k1", from: "2026-01-01T00:00:00Z", key }]);
+const ROOT_KEY = Buffer.alloc(32, 7).toString("base64");
+
 describe("resolveConfig", () => {
   test("defaults", () => {
     expect(resolveConfig({ DATABASE_URL: URL })).toEqual({
@@ -34,6 +37,10 @@ describe("resolveConfig", () => {
       port: 3000,
       queueAuthKey: undefined,
       recoveryIntervalSeconds: 60,
+      encryptionKeys: undefined,
+      getEncryptionKeyForRun: undefined,
+      dataRetentionDays: undefined,
+      metadataRetentionDays: undefined,
     });
   });
 
@@ -148,6 +155,111 @@ describe("resolveConfig", () => {
     );
     expect(error.variable).toBe("WORKFLOW_PGBOSS_QUEUE_AUTH_KEY");
     expect(error.message).not.toContain("leaked-but-short");
+  });
+
+  test("a valid key list parses to entries", () => {
+    const config = resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: keyList(ROOT_KEY) });
+    expect(config.encryptionKeys).toEqual([{ id: "k1", from: "2026-01-01T00:00:00Z", key: ROOT_KEY }]);
+  });
+
+  test("a malformed key list is refused without repeating it", () => {
+    const short = Buffer.alloc(16, 9).toString("base64");
+    for (const value of [keyList(short), keyList("not base64!"), "[{", `{"id":"k1","key":"${ROOT_KEY}"}`]) {
+      const error = configErrorOf(() => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: value }));
+      expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+      expect(error.message).not.toContain(short);
+      expect(error.message).not.toContain(ROOT_KEY);
+      expect(error.message).not.toContain("WORKFLOW_POSTGRES");
+    }
+  });
+
+  test("a key list with a duplicate id is refused", () => {
+    const value = JSON.stringify([
+      { id: "k1", from: "2026-01-01", key: ROOT_KEY },
+      { id: "k1", from: "2026-02-01", key: null },
+    ]);
+    const error = configErrorOf(() => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: value }));
+    expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+    expect(error.message).not.toContain(ROOT_KEY);
+  });
+
+  test("a callback and a key list together are refused", () => {
+    const error = configErrorOf(() =>
+      resolveConfig(
+        { DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: keyList(ROOT_KEY) },
+        { getEncryptionKeyForRun: async () => undefined },
+      ),
+    );
+    expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+  });
+
+  test("an empty key list is refused instead of turning encryption off", () => {
+    const refusals = [
+      () => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: "[]" }),
+      () => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: " [ ] " }),
+      () => resolveConfig({ DATABASE_URL: URL }, { encryptionKeys: [] }),
+    ];
+    for (const refusal of refusals) {
+      const error = configErrorOf(refusal);
+      expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+      expect(error.message).toContain("empty");
+    }
+  });
+
+  test("a key list of only whitespace is refused as a malformed list", () => {
+    for (const value of ["   ", "\n\t"]) {
+      const error = configErrorOf(() => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: value }));
+      expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+      expect(error.message).toContain("expected a JSON array");
+    }
+  });
+
+  test("an upstream key list next to a key callback is refused with advice to remove it", () => {
+    const error = configErrorOf(() =>
+      resolveConfig(
+        { DATABASE_URL: URL, WORKFLOW_POSTGRES_ENCRYPTION_KEYS: keyList(ROOT_KEY) },
+        { getEncryptionKeyForRun: async () => undefined },
+      ),
+    );
+    expect(error.message).toContain("WORKFLOW_POSTGRES_ENCRYPTION_KEYS");
+    expect(error.message).toContain("remove it");
+    expect(error.message).not.toContain("set WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+    expect(error.message).not.toContain(ROOT_KEY);
+  });
+
+  test("an upstream-only variable is refused, naming both variables", () => {
+    for (const [upstream, own, value] of [
+      ["WORKFLOW_POSTGRES_ENCRYPTION_KEYS", "WORKFLOW_PGBOSS_ENCRYPTION_KEYS", keyList(ROOT_KEY)],
+      ["WORKFLOW_POSTGRES_DATA_RETENTION_DAYS", "WORKFLOW_PGBOSS_DATA_RETENTION_DAYS", "30"],
+      ["WORKFLOW_POSTGRES_METADATA_RETENTION_DAYS", "WORKFLOW_PGBOSS_METADATA_RETENTION_DAYS", "90"],
+    ] as const) {
+      const error = configErrorOf(() => resolveConfig({ DATABASE_URL: URL, [upstream]: value }));
+      expect(error.variable).toBe(own);
+      expect(error.message).toContain(own);
+      expect(error.message).toContain(upstream);
+      expect(error.message).not.toContain(ROOT_KEY);
+    }
+  });
+
+  test("an upstream variable next to its own counterpart is left alone", () => {
+    const config = resolveConfig({
+      DATABASE_URL: URL,
+      WORKFLOW_POSTGRES_DATA_RETENTION_DAYS: "30",
+      WORKFLOW_PGBOSS_DATA_RETENTION_DAYS: "7",
+    });
+    expect(config.dataRetentionDays).toBe(7);
+  });
+
+  test("retention days accept a positive fraction and refuse 0, -1 and abc", () => {
+    expect(
+      resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_METADATA_RETENTION_DAYS: "0.5" }).metadataRetentionDays,
+    ).toBe(0.5);
+    expect(resolveConfig({ DATABASE_URL: URL }, { dataRetentionDays: 2 }).dataRetentionDays).toBe(2);
+    for (const value of ["0", "-1", "abc", "Infinity"]) {
+      expect(
+        configErrorOf(() => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_DATA_RETENTION_DAYS: value })).variable,
+      ).toBe("WORKFLOW_PGBOSS_DATA_RETENTION_DAYS");
+    }
   });
 
   test("the error never prints the connection string", () => {

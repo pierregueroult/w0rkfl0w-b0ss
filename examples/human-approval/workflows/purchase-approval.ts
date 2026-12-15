@@ -2,7 +2,7 @@ import { createHook } from "workflow";
 
 export interface PurchaseRequest {
   requestId: string;
-  customer: string;
+  orderId: string;
   amount: number;
 }
 
@@ -13,7 +13,7 @@ export interface Decision {
 
 export interface RecordedDecision extends Decision {
   requestId: string;
-  customer: string;
+  orderId: string;
   amount: number;
   decidedAt: string;
 }
@@ -50,7 +50,7 @@ async function recordDecision(request: PurchaseRequest, decision: Decision): Pro
   // A real app would write the decision to its own tables here.
   return {
     requestId: request.requestId,
-    customer: request.customer,
+    orderId: request.orderId,
     amount: request.amount,
     approved: decision.approved,
     approver: decision.approver,

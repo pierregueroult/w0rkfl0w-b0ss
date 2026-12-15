@@ -1,11 +1,11 @@
 # basic (Nitro)
 
-A workflow with three steps and a durable `sleep` ([`workflows/onboard-customer.ts`](workflows/onboard-customer.ts)),
+A workflow with three steps and a durable `sleep` that places an order of a fictional online shop ([`workflows/place-order.ts`](workflows/place-order.ts)),
 on Nitro v3 with `workflow/nitro`, as in the SDK's
 [Nitro guide](https://workflow-sdk.dev/docs/getting-started/nitro).
 
 - [`server/plugins/start-world.ts`](server/plugins/start-world.ts) calls `world.start()` at boot.
-- `POST /api/runs` with `{"name": "<customer>"}` starts a run and returns its `runId`.
+- `POST /api/runs` with `{"orderId": "<order id>"}` starts a run and returns its `runId`.
 - `GET /api/runs/:id` returns the run's `status`, and its `result` once `completed`.
 - `GET /api/health` answers 200 when the World reaches a migrated database.
 
@@ -13,7 +13,7 @@ on Nitro v3 with `workflow/nitro`, as in the SDK's
 
 ```bash
 docker compose up --build
-curl -X POST localhost:3000/api/runs -H 'content-type: application/json' -d '{"name":"Auberge de Marnegrise"}'
+curl -X POST localhost:3000/api/runs -H 'content-type: application/json' -d '{"orderId":"ord_1001"}'
 curl localhost:3000/api/runs/<runId>
 docker compose down -v
 ```

@@ -1,10 +1,17 @@
 import { createServer, type Server } from "node:http";
 import { verifyQueueAuthKey } from "@workflow/utils";
-import { type AnyEventRequest, type QueuePayload, RETENTION_ATTRIBUTE, type ValidQueueName } from "@workflow/world";
+import {
+  type AnyEventRequest,
+  type QueuePayload,
+  RETENTION_ATTRIBUTE,
+  SPEC_VERSION_LOCKS,
+  SPEC_VERSION_RATE_LIMITS,
+  type ValidQueueName,
+} from "@workflow/world";
 import type { Pool } from "pg";
 import type { PgBoss } from "pg-boss";
 import { ulid } from "ulid";
-import { afterAll, afterEach, assert, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, expect, test, vi } from "vitest";
 import { registerDatabaseQueueAuthKey } from "../src/auth-key.js";
 import type { WorldConfig } from "../src/config.js";
 import { migrate, SchemaNotReadyError } from "../src/migrate.js";
@@ -248,6 +255,38 @@ test("a pinned World declares deploymentAffinity, an unpinned one does not", asy
     await pinned.close?.();
     await unpinned.close?.();
   }
+});
+
+test("mints spec 11 by default and declares locks and consumedThrough, without lock ticks or a batch barrier", async () => {
+  const w = createWorld({ connectionString: pgc.url });
+  try {
+    expect(w.specVersion).toBe(SPEC_VERSION_LOCKS);
+    expect(w.capabilities).toMatchObject({ locks: true, consumedThrough: true, inBandFence: true, rateLimits: true });
+    expect(w.capabilities?.lockTicks).toBeUndefined();
+    expect(w.capabilities?.batchOutcomeBarrier).toBeUndefined();
+    expect(w.locks).toBeUndefined();
+  } finally {
+    await w.close?.();
+  }
+});
+
+test("WORKFLOW_SPEC_VERSION=10 mints spec 10", async () => {
+  vi.stubEnv("WORKFLOW_SPEC_VERSION", "10");
+  const w = createWorld({ connectionString: pgc.url });
+  try {
+    expect(w.specVersion).toBe(SPEC_VERSION_RATE_LIMITS);
+  } finally {
+    vi.unstubAllEnvs();
+    await w.close?.();
+  }
+});
+
+test("a run created through the World is stamped with the app prefix", async () => {
+  const w = newWorld({ deploymentId: "v1" });
+  const runId = await finishRun(w, {});
+  const { rows } = await pool.query("SELECT app_prefix FROM workflow.workflow_runs WHERE id = $1", [runId]);
+  // The base prefix, without the deployment: the scope of the retention sweep.
+  expect(rows[0]?.app_prefix).toBe(w.config.jobPrefix);
 });
 
 /** Writes a run from creation to completion through the World's storage. */

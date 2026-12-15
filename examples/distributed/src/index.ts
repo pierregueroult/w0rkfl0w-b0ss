@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import { getRun, start } from "workflow/api";
 import { getWorld } from "workflow/runtime";
-import { prepareStay, type Stay } from "../workflows/prepare-stay.js";
+import { fulfillOrder, type Order } from "../workflows/fulfill-order.js";
+import { reserveStock } from "../workflows/reserve-stock.js";
 
 const RUN_ID = /^wrun_[0-9A-Za-z]{1,64}$/;
-const MAX_NIGHTS = 30;
+const MAX_QUANTITY = 30;
+const MAX_TEXT_LENGTH = 200;
+const BAD_ORDER = 'Expected {"orderId": "<id>", "item": "<item>", "quantity": <1-30>}';
 
 type CheckableWorld = { healthCheck: () => Promise<{ ok: boolean; reason?: string }> };
 
@@ -13,24 +16,37 @@ function hasHealthCheck(world: object): world is CheckableWorld {
   return "healthCheck" in world && typeof world.healthCheck === "function";
 }
 
-function parseStay(body: unknown): Stay | undefined {
+/** A trimmed string of 1 to MAX_TEXT_LENGTH characters, or undefined. */
+function boundedText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  return text !== "" && text.length <= MAX_TEXT_LENGTH ? text : undefined;
+}
+
+function parseOrder(body: unknown): Order | undefined {
   if (typeof body !== "object" || body === null) return undefined;
-  const customer = "customer" in body ? body.customer : undefined;
-  const nights = "nights" in body ? body.nights : undefined;
-  if (typeof customer !== "string" || typeof nights !== "number") return undefined;
-  const name = customer.trim();
-  if (name === "" || name.length > 200 || !Number.isInteger(nights) || nights < 1 || nights > MAX_NIGHTS) {
-    return undefined;
-  }
-  return { customer: name, nights };
+  const orderId = boundedText("orderId" in body ? body.orderId : undefined);
+  const item = boundedText("item" in body ? body.item : undefined);
+  const quantity = "quantity" in body ? body.quantity : undefined;
+  if (!orderId || !item || typeof quantity !== "number") return undefined;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) return undefined;
+  return { orderId, item, quantity };
 }
 
 const app = new Hono();
 
 app.post("/api/runs", async (c) => {
-  const stay = parseStay(await c.req.json().catch(() => undefined));
-  if (!stay) return c.json({ error: 'Expected {"customer": "<name>", "nights": <1-30>}' }, 400);
-  const run = await start(prepareStay, [stay]);
+  const order = parseOrder(await c.req.json().catch(() => undefined));
+  if (!order) return c.json({ error: BAD_ORDER }, 400);
+  const run = await start(fulfillOrder, [order]);
+  return c.json({ runId: run.runId }, 201);
+});
+
+/** Same body; the run queues for the shop's one stock behind experimental_lock(). */
+app.post("/api/stock-reservations", async (c) => {
+  const order = parseOrder(await c.req.json().catch(() => undefined));
+  if (!order) return c.json({ error: BAD_ORDER }, 400);
+  const run = await start(reserveStock, [order]);
   return c.json({ runId: run.runId }, 201);
 });
 

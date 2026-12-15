@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import type { AnyEventRequest, ValidQueueName } from "@workflow/world";
+import { type AnyEventRequest, type CreateEventParams, SPEC_VERSION_LOCKS, type ValidQueueName } from "@workflow/world";
 import { Pool } from "pg";
 import type { PgBoss } from "pg-boss";
 import { ulid } from "ulid";
@@ -127,6 +127,41 @@ const jobsOf = async (queue: string, runId: string): Promise<number> =>
     ).rows[0]?.n,
   );
 
+/** A write as the runtime sends it; in-band writes carry the run's current fence count. */
+async function write(world: PgBossWorld, runId: string, data: AnyEventRequest, inBand = false): Promise<unknown> {
+  type Create = (runId: string, data: AnyEventRequest, params?: CreateEventParams) => Promise<unknown>;
+  if (!inBand) return (world.events.create as Create)(runId, data);
+  const page = await world.events.list({ runId });
+  return (world.events.create as Create)(runId, data, { inBand: true, expectedSeqInBand: page.snapshot?.seqInBand });
+}
+
+/** A started spec 11 run that called experimental_lock("room") at concurrency 1. */
+async function lockingRun(world: PgBossWorld): Promise<string> {
+  const runId = `wrun_${ulid()}`;
+  await write(world, runId, {
+    eventType: "run_created",
+    specVersion: SPEC_VERSION_LOCKS,
+    eventData: { deploymentId: "dpl_recovery", workflowName: WORKFLOW, input: new Uint8Array([1]) },
+  });
+  await write(world, runId, { eventType: "run_started", specVersion: SPEC_VERSION_LOCKS }, true);
+  await write(
+    world,
+    runId,
+    {
+      eventType: "lock_created",
+      specVersion: SPEC_VERSION_LOCKS,
+      correlationId: `lock_${ulid()}`,
+      eventData: { key: "room", concurrency: 1, leaseTtlMs: 3_600_000, creatorMessageId: "msg_1" },
+    },
+    true,
+  );
+  return runId;
+}
+
+/** The event type the run's lock call committed: lock_acquired at once, lock_created when it waits. */
+const lockEventOf = async (world: PgBossWorld, runId: string): Promise<string | undefined> =>
+  (await world.events.list({ runId })).data.findLast((e) => e.eventType.startsWith("lock_"))?.eventType;
+
 test("an invocation job carries its run, a health check does not", async () => {
   const world = newWorld();
   const runId = `wrun_${ulid()}`;
@@ -178,6 +213,33 @@ test("a run with a live job is not recovered", async () => {
   await world.queue(ORCHESTRATOR_QUEUE, { runId }, { delaySeconds: 3600 });
   await age(runId);
   expect(await world.recoverRuns()).toEqual({ recovered: 0, gaveUp: 0, skipped: false });
+});
+
+test("a run waiting on a lock with its backstop timer queued is not recovered", async () => {
+  const world = newWorld();
+  await lockingRun(world);
+  const waiter = await lockingRun(world);
+  expect(await lockEventOf(world, waiter)).toBe("lock_created");
+  // The runtime's backstop timer: a delayed orchestrator message keyed on the lock call.
+  await world.queue(ORCHESTRATOR_QUEUE, { runId: waiter }, { delaySeconds: 65, idempotencyKey: `lock:${ulid()}` });
+  await age(waiter);
+  // The holder was updated within the interval: neither run is a candidate.
+  expect(await world.recoverRuns()).toEqual({ recovered: 0, gaveUp: 0, skipped: false });
+  expect(await jobsOf(flowQueueName(world.config.jobPrefix), waiter)).toBe(1);
+});
+
+test("a run waiting on a lock with no job at all is recovered", async () => {
+  const world = newWorld();
+  await lockingRun(world);
+  const waiter = await lockingRun(world);
+  expect(await lockEventOf(world, waiter)).toBe("lock_created");
+  await age(waiter);
+  expect(await world.recoverRuns()).toEqual({ recovered: 1, gaveUp: 0, skipped: false });
+  const { rows: jobs } = await pool.query(`SELECT data FROM ${SCHEMA}.job WHERE name = $1 AND data->>'runId' = $2`, [
+    flowQueueName(world.config.jobPrefix),
+    waiter,
+  ]);
+  expect(jobs.map((j: { data: { runId: string } }) => j.data.runId)).toEqual([waiter]);
 });
 
 test("a run updated within the interval is not recovered", async () => {

@@ -6,7 +6,7 @@
 Application (use workflow / use step)
         |
   createWorld()  (packages/world-pgboss/src/world.ts)
-   |-- storage   copy of @workflow/world-postgres 5.5.3 (events, runs, steps, hooks, snapshots)
+   |-- storage   copy of @workflow/world-postgres 5.7.0 (events, runs, steps, hooks, snapshots)
    |-- streamer  copy of the same (stream chunks in a table, NOTIFY as a signal)
    |-- queue     pg-boss: send, fetch, retry, deduplicate, dead-letter
    |-- delivery  HTTP POST to the app's own route on 127.0.0.1
@@ -32,11 +32,12 @@ The schema name `pgboss` is refused: an upstream migration would drop it (see up
 
 pg-boss queues are created at startup, before any send. All are named from `WORKFLOW_PGBOSS_JOB_PREFIX` (default `workflow_`):
 
-| Queue             | Name                                                                                                                       | Role                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| flow queue        | `<prefix>flows`, or `<prefix><deploymentId>_flows` when `WORKFLOW_PGBOSS_DEPLOYMENT_ID` is set (`@` in the id becomes `/`) | every workflow and step message                                                 |
-| dead-letter queue | `<flow queue>_dlq`                                                                                                         | messages that failed for good                                                   |
-| purge queue       | the SDK's purge task name for the prefix                                                                                   | purge backstop jobs, sent in the transaction that writes a run's terminal event |
+| Queue             | Name                                                                                                                       | Role                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| flow queue        | `<prefix>flows`, or `<prefix><deploymentId>_flows` when `WORKFLOW_PGBOSS_DEPLOYMENT_ID` is set (`@` in the id becomes `/`) | every workflow and step message                                                       |
+| dead-letter queue | `<flow queue>_dlq`                                                                                                         | messages that failed for good                                                         |
+| purge queue       | the SDK's purge task name for the prefix                                                                                   | purge backstop jobs, sent in the transaction that writes a run's terminal event       |
+| retention queue   | `<base prefix>retention_sweep`, without the deployment id; created only when retention is set                              | retention sweep ticks, from a pg-boss schedule every 5 minutes; `exclusive`, no retry |
 
 The flow queue uses the pg-boss `exclusive` policy, which allows one live job per key. The key is the message's `idempotencyKey`, or its `messageId` when none is given, so a second send with a live key returns `messageId: null` and creates nothing.
 
