@@ -7,7 +7,7 @@ Versions are pinned exactly. A change of any version below is an explicit change
 | Component                          | Version                 | Source                                                                                                                                     |
 | ---------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Node.js                            | 22.12 or later          | `engines` in `package.json` (pg-boss 12 requires it)                                                                                       |
-| Node.js in the recorded benchmarks | v26.15.0                | `packages/bench/results/2026-12-15-ee711c4-dirty-full.md`, `packages/bench/results/2026-12-15-ee711c4-dirty-quick.md`                      |
+| Node.js in the recorded benchmarks | v26.15.0                | `packages/bench/results/2026-12-15-c4b2adb-full.md`, `packages/bench/results/2026-12-15-c4b2adb-quick.md`                                  |
 | PostgreSQL                         | 17                      | the tests (`postgres:17-alpine`, `packages/world-pgboss/test/support/postgres.ts`), the examples (`postgres:17`), the benchmarks (17.10)   |
 | pg-boss                            | 12.41.0                 | `dependencies` in `package.json`. 12.42.x (schema version 49, a changed retry backoff) is a separate change, not part of the SDK 5.11 move |
 | `pg`                               | 8.23.1                  | `dependencies`                                                                                                                             |
