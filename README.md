@@ -10,7 +10,7 @@ A "World" (storage and queue backend) for the [Workflow SDK](https://workflow-sd
 - Every delivery to the app is authenticated with a queue key kept in PostgreSQL (`queueAuthMode: 'loopback'`).
 - Metrics and spans use OpenTelemetry, only when the app registers providers.
 
-Install it from npm (version `0.1.0`):
+Install it from npm (version `0.2.0`):
 
 ```sh
 npm install workflow-world-pgboss

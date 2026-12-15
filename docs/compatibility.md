@@ -51,4 +51,4 @@ The storage is a copy. The only differences are in `retention.ts`, `streamer.ts`
 
 ## Packaging
 
-The package is ESM only (`"type": "module"`), with one entry point (`.`) and one binary, `workflow-world-pgboss`. Its version is `0.1.0`, published on npm as `workflow-world-pgboss`.
+The package is ESM only (`"type": "module"`), with one entry point (`.`) and one binary, `workflow-world-pgboss`. Its version is `0.2.0`, published on npm as `workflow-world-pgboss`.
