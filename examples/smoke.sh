@@ -159,9 +159,42 @@ wait_service_healthy() {
   done
 }
 
+# Prints the first number value of `field` in a JSON document.
+json_number() {
+  local field="$1"
+  { grep -o "\"${field}\":[0-9]*" || true; } | head -n 1 | cut -d ':' -f 2
+}
+
+# Several runs queue for one suite behind experimental_lock() at concurrency 1,
+# on both workers: each must complete, and no two may hold the suite at once.
+smoke_lock() {
+  local run_ids=() run_id response holds=() previous_end=0 start end nights body
+  for nights in 1 2 3 4; do
+    body="$(printf '{"customer":"Hôtel Vaulnaire","nights":%d}' "$nights")"
+    run_id="$(start_run /api/suite-runs "$body")"
+    run_ids+=("$run_id")
+  done
+  log "started ${#run_ids[@]} runs on the suite lock"
+  for run_id in "${run_ids[@]}"; do
+    wait_completed "$base_url/api/runs/$run_id"
+    response="$(curl --silent "$base_url/api/runs/$run_id")"
+    start="$(json_number start <<<"$response")"
+    end="$(json_number end <<<"$response")"
+    [[ -n "$start" && -n "$end" ]] || fail "no hold recorded in: $response"
+    holds+=("$start $end $(json_field worker <<<"$response")")
+  done
+  while read -r start end worker; do
+    ((start >= previous_end)) || fail "two runs held the suite at once (a hold starts at $start, before $previous_end)"
+    previous_end=$end
+    log "hold $start-$end on $worker"
+  done < <(printf '%s\n' "${holds[@]}" | sort -n)
+}
+
 smoke_distributed() {
   local run_id killed_at
   wait_service_healthy worker-1
+  wait_service_healthy worker-2
+  smoke_lock
   # Only worker-1 consumes while the run starts, so the run is in its hands.
   compose stop worker-2 >/dev/null 2>&1
   run_id="$(start_run /api/runs '{"customer":"Hôtel Vaulnaire","nights":3}')"

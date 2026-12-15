@@ -4,8 +4,9 @@
 
 A "World" (storage and queue backend) for the [Workflow SDK](https://workflow-sdk.dev) that runs on PostgreSQL and [pg-boss](https://github.com/timgit/pg-boss) 12.41.0. PostgreSQL is the only infrastructure it needs.
 
-- Storage and streaming are a copy of `@workflow/world-postgres` 5.5.3 (see [docs/upstream-divergences.md](docs/upstream-divergences.md)).
+- Storage and streaming are a copy of `@workflow/world-postgres` 5.7.0 (see [docs/upstream-divergences.md](docs/upstream-divergences.md)).
 - The queue is rewritten on pg-boss: delivery, retries, deduplication, dead-letter queue, recovery of stuck runs.
+- New runs use spec 11, with `experimental_lock()` and rate limits; payload encryption and retention of finished runs are opt-in (see [docs/configuration.md](docs/configuration.md)).
 - Every delivery to the app is authenticated with a queue key kept in PostgreSQL (`queueAuthMode: 'loopback'`).
 - Metrics and spans use OpenTelemetry, only when the app registers providers.
 
@@ -54,23 +55,23 @@ A full Compose stack (PostgreSQL 17, a one-shot `migrate` service, the app) is i
 
 ## Measured comparison with world-postgres
 
-Source: `packages/bench/results/2026-12-09-b955bd6-quick.md`, profile `quick`, 1 round per world, Apple M3 Pro, PostgreSQL 17.10, commit b955bd6. One round is a single sample: ranges are not available, and values move between runs. Reproduce with `pnpm bench:quick`.
+Source: `packages/bench/results/2026-12-15-ee711c4-dirty-full.md`, profile `full`, 3 rounds per world, Apple M3 Pro, Node v26.15.0, PostgreSQL 17.10, commit ee711c4-dirty (the SDK 5.11 change before its commit; the World still reports version 0.1.0). Each cell is the median of the complete rounds, with the range when they differ. Reproduce with `pnpm bench`; `pnpm bench:quick` gives one smaller round (`packages/bench/results/2026-12-15-ee711c4-dirty-quick.md`).
 
-| scenario             | metric          | pgboss                         | postgres (`@workflow/world-postgres` 5.5.3) |
-| -------------------- | --------------- | ------------------------------ | ------------------------------------------- |
-| idle-cost            | transactions/s  | 5.8                            | 103.9                                       |
-| idle-cost            | connections max | 6                              | 11                                          |
-| throughput           | runs/s          | 43.8                           | 42.2                                        |
-| throughput           | p95 ms          | 1661                           | 1996                                        |
-| throughput           | connections max | 10                             | 12                                          |
-| throughput-3-workers | runs/s          | 69.1                           | 69.4                                        |
-| throughput-3-workers | connections max | 30                             | 36                                          |
-| timer-resume         | p95 ms          | 17                             | 26                                          |
-| start-latency        | p50 ms          | 110                            | 126                                         |
-| crash-recovery       | runs completed  | all (p50 636 ms, p95 41672 ms) | 25 of 50                                    |
-| postgres-restart     | runs completed  | all (p50 3589 ms, p95 3840 ms) | 23 of 50                                    |
+| scenario             | metric          | pgboss                                                                                                                                                     | postgres (`@workflow/world-postgres` 5.7.0)                                                       |
+| -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| idle-cost            | transactions/s  | 7.7 (7.7-8.4)                                                                                                                                              | 102.1 (101.9-102.4)                                                                               |
+| idle-cost            | connections max | 6 (6-7)                                                                                                                                                    | 11                                                                                                |
+| throughput           | runs/s          | 39.7 (38.9-41.2)                                                                                                                                           | 39.5 (39.3-42.3)                                                                                  |
+| throughput           | p95 ms          | 9309 (8860-9486)                                                                                                                                           | 9788 (9155-9916)                                                                                  |
+| throughput           | connections max | 10                                                                                                                                                         | 12                                                                                                |
+| throughput-3-workers | runs/s          | 73.8 (71.6-74.5)                                                                                                                                           | 65.5 (59.4-76.7)                                                                                  |
+| throughput-3-workers | connections max | 30 (30-31)                                                                                                                                                 | 36                                                                                                |
+| timer-resume         | p95 ms          | 47 (36-55)                                                                                                                                                 | 157 (122-163)                                                                                     |
+| start-latency        | p50 ms          | 107 (105-112)                                                                                                                                              | 126 (124-136)                                                                                     |
+| crash-recovery       | runs completed  | all (p50 1511 (1501-1747) ms, p95 41476 (41431-42060) ms)                                                                                                  | round 1: 150/200 runs completed; round 2: 150/200 runs completed; round 3: 151/200 runs completed |
+| postgres-restart     | runs completed  | round 1: 200/200 runs completed (jobs left active); round 2: 200/200 runs completed (jobs left active); round 3: 200/200 runs completed (jobs left active) | all (p50 4294 (4189-10099) ms, p95 5677 (5444-11319) ms)                                          |
 
-In `crash-recovery` and `postgres-restart`, the file reports the `postgres` world as incomplete ("25/50 runs completed", "23/50 runs completed") and gives no latency for it. Where the two worlds are close (throughput-3-workers runs/s, start-latency), the difference is within what one round can show.
+In `crash-recovery`, the `postgres` world leaves about a quarter of the runs unfinished in each round. In `postgres-restart`, every `pgboss` run completes, but a few jobs (4 or 5 of 200) are still `active` when the benchmark checks the queue 10 s later: a `complete` lost in the restart leaves the claim until it expires, then pg-boss retries the job on a finished run. 0.1.0 does the same at this size (see [docs/guarantees.md](docs/guarantees.md)). The file then counts the round as incomplete and gives no latency for it. Where ranges overlap (throughput runs/s, throughput-3-workers runs/s), the difference is not shown by three rounds.
 
 ## Documentation
 

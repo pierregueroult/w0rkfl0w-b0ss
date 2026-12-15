@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getRun, start } from "workflow/api";
 import { getWorld } from "workflow/runtime";
+import { bookSuite } from "../workflows/book-suite.js";
 import { prepareStay, type Stay } from "../workflows/prepare-stay.js";
 
 const RUN_ID = /^wrun_[0-9A-Za-z]{1,64}$/;
@@ -31,6 +32,14 @@ app.post("/api/runs", async (c) => {
   const stay = parseStay(await c.req.json().catch(() => undefined));
   if (!stay) return c.json({ error: 'Expected {"customer": "<name>", "nights": <1-30>}' }, 400);
   const run = await start(prepareStay, [stay]);
+  return c.json({ runId: run.runId }, 201);
+});
+
+/** Same body; the run queues for the hotel's one suite behind experimental_lock(). */
+app.post("/api/suite-runs", async (c) => {
+  const stay = parseStay(await c.req.json().catch(() => undefined));
+  if (!stay) return c.json({ error: 'Expected {"customer": "<name>", "nights": <1-30>}' }, 400);
+  const run = await start(bookSuite, [stay]);
   return c.json({ runId: run.runId }, 201);
 });
 

@@ -56,12 +56,22 @@ Tests: `packages/world-pgboss/test/queue.test.ts`, describe "the active-job chec
 
 ## What is stored
 
-In PostgreSQL, unencrypted:
+In PostgreSQL, unencrypted unless encryption keys are set:
 
 - Storage tables (schema `workflow`): events, runs, steps, hooks and stream chunks, including workflow inputs, step arguments and results, hook payloads and errors, as the SDK sends them.
 - pg-boss job rows (schema `WORKFLOW_PGBOSS_SCHEMA`): the message body, base64 encoded, with its message id, run id and headers supplied by the caller.
 - The queue key, in `queue_auth_key`, unless it comes from the environment.
 
-Encryption at rest is not implemented: the copied storage does not provide `getEncryptionKeyForRun`. Use PostgreSQL or disk encryption, and do not put secrets in workflow inputs or step results.
+With `WORKFLOW_PGBOSS_ENCRYPTION_KEYS` (or a `getEncryptionKeyForRun` option), the SDK encrypts workflow inputs and outputs, step inputs and outputs, hook payloads and streams with AES-256-GCM before they reach the World (SDK documentation, `docs/content/docs/v4/errors/runtime-decryption-failed.mdx` of `vercel/workflow`). Each run gets its own key, derived from the root key with HKDF-SHA256 and the run id (vendor `encryption.ts`). Covered by `packages/world-pgboss/test/encryption.test.ts`.
+
+What stays in clear whatever the keys: run, step and hook ids, workflow and step names, statuses, timings, attributes, hook tokens, lock keys and rate limit keys. Do not put secrets or personal data in those.
+
+Key handling:
+
+- The root keys are secrets. Keep them in a secret store, not in versioned files. A malformed list is refused at startup with a message that names the entry's id, never a key (`packages/world-pgboss/test/config.test.ts`).
+- Rotate by adding an entry with a later `from`: runs created before it keep their key. Never remove an entry while runs encrypted with it are kept, or their payloads cannot be read.
+- Runs created before the first `from` (or under a `key: null` entry) stay in clear, and are not encrypted afterward.
+
+Without keys, use PostgreSQL or disk encryption, and do not put secrets in workflow inputs or step results.
 
 Logs: the World writes no message payload. Its own log lines are the recovery warnings and errors (run id, number of dead letters, error text). Configuration errors never print the value. The CLI replaces the connection string with `<connection string>` in any message.

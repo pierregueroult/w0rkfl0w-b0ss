@@ -14,16 +14,16 @@
     "@testcontainers/postgresql": "11.14.0",
     "@types/node": "22.19.21",
     "@types/pg": "8.23.1",
-    "@workflow/core": "5.9.0",
-    "@workflow/world": "5.4.2",
-    "@workflow/world-postgres": "5.5.3",
-    "@workflow/world-testing": "5.1.9",
+    "@workflow/core": "5.11.0",
+    "@workflow/world": "5.5.0",
+    "@workflow/world-postgres": "5.7.0",
+    "@workflow/world-testing": "5.1.15",
     "pg": "8.23.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "ulid": "3.0.2",
     "vitest": "5.1.2",
-    "workflow": "5.9.0",
+    "workflow": "5.11.0",
     "workflow-world-pgboss": "workspace:*"
   }
 }

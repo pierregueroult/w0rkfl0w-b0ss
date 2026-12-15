@@ -16,8 +16,15 @@ lapses, the job is retried and the surviving worker finishes the run. The Compos
 takeover takes seconds rather than the default half-minute or more. A step cut off by the kill runs
 again: steps must be safe to retry.
 
+A second workflow ([`workflows/book-suite.ts`](workflows/book-suite.ts)) shows a lock between processes:
+the hotel has one suite, and every booking holds it with `experimental_lock("suite", { concurrency: 1 })`
+while a step of about 1.5 s prepares it, then releases it. Bookings started together run on both workers,
+one at a time; each result records when its step held the suite, where, and the slot's `fencingToken`.
+`examples/smoke.sh distributed` starts four and checks that no two holds overlap.
+
 - [`plugins/start-world.ts`](plugins/start-world.ts) calls `world.start()` at boot in every role.
 - `POST /api/runs` with `{"customer": "<name>", "nights": <1-30>}` starts a run and returns its `runId`.
+- `POST /api/suite-runs` with the same body starts a booking that waits for the suite.
 - `GET /api/runs/:id` returns the run's `status`, and its `result` (with each step's worker) once `completed`.
 - `GET /api/health` answers 200 when the World reaches a migrated database.
 
@@ -28,6 +35,7 @@ docker compose up --build
 curl -X POST localhost:3000/api/runs -H 'content-type: application/json' -d '{"customer":"Hôtel Vaulnaire","nights":3}'
 docker compose kill worker-1      # within the next ~15 s
 curl localhost:3000/api/runs/<runId>
+for n in 1 2 3; do curl -X POST localhost:3000/api/suite-runs -H 'content-type: application/json' -d "{\"customer\":\"Hôtel Vaulnaire\",\"nights\":$n}"; done
 docker compose down -v
 ```
 

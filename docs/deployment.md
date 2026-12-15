@@ -39,6 +39,28 @@ app:
 
 The role that runs `migrate` must be allowed to create schemas and tables. See [security.md](security.md).
 
+Storage migrations `0035` and `0036` (added in 0.2.0) set a `lock_timeout` of 10 s. On a busy database, `migrate` can then fail on a lock timeout, having applied nothing of that migration. Run it again, at a quieter time if it keeps failing.
+
+## Upgrading from 0.1.0 to 0.2.0
+
+0.2.0 mints new runs at spec 11, which a process of 0.1.0 cannot run: a spec 11 run delivered to a 0.1.0 worker fails and is retried until a 0.2.0 worker takes it, or it reaches the dead-letter queue. Upgrade in this order:
+
+1. Run `migrate` with 0.2.0. Its migrations `0035` to `0037` only add columns, tables and indexes, nullable or with defaults, so a 0.1.0 process should keep working on the migrated schema; no test runs one there. A 0.2.0 process refuses to start until the schema is migrated.
+2. Roll out 0.2.0 with `WORKFLOW_SPEC_VERSION=10` on every process, so new runs stay at spec 10.
+3. Once no 0.1.0 process runs, remove `WORKFLOW_SPEC_VERSION`. New runs are minted at spec 11; runs created at spec 10 keep running.
+
+## Retention
+
+With `WORKFLOW_PGBOSS_DATA_RETENTION_DAYS` or `WORKFLOW_PGBOSS_METADATA_RETENTION_DAYS` set (see [configuration.md](configuration.md)), each consuming process schedules the sweep on the pg-boss queue `<prefix>retention_sweep` and works it. pg-boss keeps one schedule per name and claims each slot once per schema, so several processes give one tick every 5 minutes (`packages/world-pgboss/test/retention.test.ts`: "two consuming Worlds with retention leave one schedule").
+
+A process without retention never removes the schedule, so processes with different settings do not undo each other. To stop the sweep for good, remove the variables from every process, then delete the schedule once:
+
+```sql
+DELETE FROM workflow_pgboss.schedule WHERE name = 'workflow_retention_sweep';
+```
+
+with your `WORKFLOW_PGBOSS_SCHEMA` and `WORKFLOW_PGBOSS_JOB_PREFIX` in place of the defaults.
+
 ## Start the World
 
 The SDK runtime never calls `start()`. Your server does, at boot (Nitro plugin, Next.js `instrumentation.ts`, or your own entry point):

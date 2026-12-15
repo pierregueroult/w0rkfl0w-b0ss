@@ -1,16 +1,19 @@
 # Upstream divergences
 
 `packages/world-pgboss/src/vendor/world-postgres/` is a copy of `packages/world-postgres/src` from
-[vercel/workflow](https://github.com/vercel/workflow) at commit `8261dfd4d`
+[vercel/workflow](https://github.com/vercel/workflow) at commit `ec145e285` (`@workflow/world-postgres` 5.7.0)
 (Apache-2.0, see `packages/world-pgboss/src/vendor/world-postgres/LICENSE` and `NOTICE`).
 
 Only the files the storage and the streamer import are copied:
 `config.ts`, `drizzle/{cbor,index,schema}.ts`, `drizzle/migrations/`,
-`invocation-retention.ts`, `migrator.ts`, `retention.ts`, `run-events.ts`,
-`run-status.ts`, `snapshots.ts`, `start-hook.ts`, `storage.ts`,
-`stored-event.ts`, `streamer.ts`, `transport-errors.ts`, `util.ts`.
+`encryption.ts`, `invocation-retention.ts`, `locks.ts`, `migrator.ts`,
+`retention.ts`, `retention-sweep.ts`, `run-events.ts`, `run-status.ts`,
+`snapshots.ts`, `start-hook.ts`, `storage.ts`, `stored-event.ts`,
+`streamer.ts`, `transport-errors.ts`, `util.ts`.
 The Graphile Worker queue (`queue.ts`, `run-lease.ts`, `job-lease.ts`,
-`cli.ts`, `message.ts`, `index.ts` and their helpers) is not copied.
+`legacy-job-queues.ts`, `cli.ts`, `message.ts`, `index.ts` and their helpers)
+is not copied. `retention-sweep.ts` reaches the Graphile code only through
+`retention.ts`, whose import is the first divergence below.
 
 Check the copy against any upstream ref with:
 
@@ -18,7 +21,7 @@ Check the copy against any upstream ref with:
 packages/world-pgboss/scripts/upstream-diff.sh <path to a vercel/workflow clone> <ref>
 ```
 
-Against `8261dfd4d` it must print exactly the changes below.
+Against `ec145e285` it must print exactly the changes below.
 
 ## `retention.ts`
 

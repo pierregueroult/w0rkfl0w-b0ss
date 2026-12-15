@@ -35,6 +35,7 @@ import {
 import { deadLetterQueueName, flowQueueName, purgeQueueName } from "./names.js";
 import { createTelemetry, type DeliveryOutcome, type MessageKind, type Telemetry } from "../telemetry.js";
 import { createPurgeQueue } from "./purge-queue.js";
+import { createRetentionQueue } from "./retention-queue.js";
 import { listenHubFor } from "../listen-hub.js";
 import { createWakeListener, notifyChannel, type WakeListener } from "./wake-listener.js";
 
@@ -58,6 +59,12 @@ export interface PgBossQueueOptions {
   purgeTask?: (payload: unknown) => Promise<void>;
   /** Metrics and spans; none when not given. */
   telemetry?: Telemetry;
+  /**
+   * The retention sweep: scheduled and worked by a consuming process when
+   * given. pg-boss claims each cron slot once per schema, so many processes
+   * keep one schedule and one tick.
+   */
+  retentionSweep?: { name: string; cron: string; run(): Promise<void> };
 }
 
 /** Spike values (see the spike report): about 2 hours of backoff before the DLQ. */
@@ -161,7 +168,7 @@ function jobOf(queueName: ValidQueueName, message: QueuePayload, opts: QueueOpti
 }
 
 export function createPgBossQueue(options: PgBossQueueOptions) {
-  const { boss, pool, config, authKey, purgeTask } = options;
+  const { boss, pool, config, authKey, purgeTask, retentionSweep } = options;
   const telemetry = options.telemetry ?? createTelemetry(() => Promise.reject(new Error("no telemetry")));
   const ownQueue = flowQueueName(config.jobPrefix, config.deploymentId);
   const ownDeploymentId = config.deploymentId ?? UNPINNED_DEPLOYMENT_ID;
@@ -180,6 +187,24 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
   let dispatcher: Dispatcher | undefined;
   let wakeListener: WakeListener | undefined;
   let purgeWorkerId: string | undefined;
+  let sweepWorkerId: string | undefined;
+
+  async function stopConsuming(timeoutMs = DEFAULT_STOP_TIMEOUT_MS): Promise<void> {
+    const flows = dispatcher;
+    const listener = wakeListener;
+    const purgeId = purgeWorkerId;
+    const sweepId = sweepWorkerId;
+    dispatcher = undefined;
+    wakeListener = undefined;
+    purgeWorkerId = undefined;
+    sweepWorkerId = undefined;
+    await Promise.all([
+      flows?.stop(timeoutMs),
+      listener?.close(),
+      purgeId ? boss.offWork(purgeQueueName(config.jobPrefix), { id: purgeId }) : undefined,
+      sweepId && retentionSweep ? boss.offWork(retentionSweep.name, { id: sweepId }) : undefined,
+    ]);
+  }
 
   /** Tells this process's dispatcher about a job it just put on its own queue. */
   function announce(target: string, delaySeconds: number | undefined): void {
@@ -461,34 +486,25 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
         });
         await wakeListener.start();
       }
-      if (purgeTask) {
-        try {
+      try {
+        if (purgeTask) {
           purgeWorkerId = await boss.work(purgeQueueName(config.jobPrefix), { batchSize: 1 }, async ([job]) => {
             if (job) await purgeTask(job.data);
           });
-        } catch (error) {
-          // A half-started consumer would make the next start() return early, without its purge worker.
-          const listener = wakeListener;
-          dispatcher = undefined;
-          wakeListener = undefined;
-          await Promise.all([flows.stop(0), listener?.close()]);
-          throw error;
         }
+        if (retentionSweep) {
+          await createRetentionQueue(boss, retentionSweep.name);
+          // Never unscheduled: a process without retention leaves another's schedule alone.
+          await boss.schedule(retentionSweep.name, retentionSweep.cron);
+          sweepWorkerId = await boss.work(retentionSweep.name, { batchSize: 1 }, async () => retentionSweep.run());
+        }
+      } catch (error) {
+        // A half-started consumer would make the next start() return early, without its workers.
+        await stopConsuming(0);
+        throw error;
       }
     },
-    async stopConsuming(timeoutMs = DEFAULT_STOP_TIMEOUT_MS): Promise<void> {
-      const flows = dispatcher;
-      const listener = wakeListener;
-      const purgeId = purgeWorkerId;
-      dispatcher = undefined;
-      wakeListener = undefined;
-      purgeWorkerId = undefined;
-      await Promise.all([
-        flows?.stop(timeoutMs),
-        listener?.close(),
-        purgeId ? boss.offWork(purgeQueueName(config.jobPrefix), { id: purgeId }) : undefined,
-      ]);
-    },
+    stopConsuming,
   } satisfies Queue & Record<string, unknown>;
 }
 

@@ -2,7 +2,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { QueuePayload, QueuePrefix, ValidQueueName } from "@workflow/world";
 import type { Pool } from "pg";
 import type { Job, PgBoss } from "pg-boss";
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, describe, expect, test, vi } from "vitest";
 import { resolveConfig, type WorldConfig } from "../src/config.js";
 import { deliveryHeaders, type JobData, MESSAGE_FORMAT } from "../src/queue/message.js";
 import { deadLetterQueueName, flowQueueName, purgeQueueName } from "../src/queue/names.js";
@@ -237,6 +237,26 @@ test("only spec >= 9 orchestrator messages carry a group", async () => {
   expect(await groupOf("spec8")).toBeNull();
   expect(await groupOf("step")).toBeNull();
   expect(await groupOf("spec10")).toBe("wrun_handoff");
+});
+
+test("a lock handoff wake is sent beside the run's queued backstop timer, in the run's group", async () => {
+  const runId = "wrun_lockwaiter";
+  const app = await startApp([{ status: 200, body: {} }]);
+  const q = queue;
+  assert(q, "the queue is started");
+  const flows = flowQueueName(app.config.jobPrefix);
+  // The waiter's backstop timer (65 s near the head of the line), then the wake the release hands it.
+  const timerKey = "lock:corr_1:1";
+  await q.queue(QUEUE_NAME, { runId, runSpecVersion: 11 }, { idempotencyKey: timerKey, delaySeconds: 65 });
+  const wake = await q.queue(QUEUE_NAME, { runId, runSpecVersion: 11 }, { specVersion: 11 });
+  expect(wake.messageId).not.toBeNull();
+  const started = Date.now();
+  await app.done;
+  expect(Date.now() - started).toBeLessThan(2_000);
+  const jobs = await boss.findJobs(flows, { data: { runId } });
+  expect(jobs.map((j) => j.groupId)).toEqual([runId, runId]);
+  const timer = jobs.find((j) => j.singletonKey === timerKey);
+  expect(timer?.state).toBe("created");
 });
 
 test("queueBatch returns one result per message in input order, null for a live key", async () => {
