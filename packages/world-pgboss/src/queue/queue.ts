@@ -21,6 +21,7 @@ import type { ConnectionOptions, Job, PgBoss, SendOptions } from "pg-boss";
 import { ulid } from "ulid";
 import type { WorldConfig } from "../config.js";
 import { assertValidDeploymentId, UNPINNED_DEPLOYMENT_ID } from "../vendor/world-postgres/config.js";
+import { retryOnConnectionLoss } from "../vendor/world-postgres/transport-errors.js";
 import { deliverOverHttp, type DeliveryResult } from "./delivery.js";
 import { deliveryToken, guardLiveDeliveries } from "./live-delivery.js";
 import { createDispatcher, type Dispatcher, type JobOutcome } from "./dispatcher.js";
@@ -341,9 +342,24 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
     return deliverOverHttp(new URL(route, `http://127.0.0.1:${config.port}`), headers, body, signal);
   }
 
+  /**
+   * A settle transaction tried again while PostgreSQL is out of reach, up to the claim's heartbeat
+   * (as the dispatcher's own settles) or until `signal` ends the claim. Safe to repeat: its fenced
+   * complete matches nothing once a try has committed, and the transaction then sends nothing.
+   */
+  function settleSurvivingRestarts<R>(signal: AbortSignal, work: (db: IDatabase) => Promise<R>): Promise<R> {
+    return retryOnConnectionLoss(() => inTransaction(pool, work), {
+      forMs: config.heartbeatSeconds * 1000,
+      signal,
+      unref: true,
+    });
+  }
+
   /** Fenced complete of `job` and send of its continuation, in one transaction. */
-  async function continueMessage(job: Job<JobData>, timeoutSeconds: number): Promise<void> {
-    const sent = await inTransaction(pool, async (db) => {
+  async function continueMessage(job: Job<JobData>, timeoutSeconds: number, signal: AbortSignal): Promise<void> {
+    // A try that committed before its reply was lost returns false here: no wake is announced,
+    // and the continuation is fetched at the next poll.
+    const sent = await settleSurvivingRestarts(signal, async (db) => {
       const done = await boss.complete(job.name, job, null, { db });
       // The claim was lost: whoever holds the message now delivers it.
       if (done.affected === 0) return false;
@@ -359,8 +375,8 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
   }
 
   /** A refused delivery touched no run: park it in the DLQ, fenced by the claim. */
-  async function deadLetter(job: Job<JobData>): Promise<void> {
-    await inTransaction(pool, async (db) => {
+  async function deadLetter(job: Job<JobData>, signal: AbortSignal): Promise<void> {
+    await settleSurvivingRestarts(signal, async (db) => {
       const done = await boss.complete(job.name, job, null, { db });
       if (done.affected === 0) return;
       await boss.send(deadLetterQueueName(job.name), job.data, { db, singletonKey: job.data.key });
@@ -420,7 +436,7 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
     }
     if (isQueueAuthRefusal(response)) {
       if (job.retryCount + 1 >= AUTH_REFUSALS_BEFORE_DLQ) {
-        await deadLetter(job);
+        await deadLetter(job, signal);
         return { job: "settled", delivery: "dead_lettered" };
       }
       throw new DeliveryRefusedError("delivery refused: the app did not accept the queue key");
@@ -433,7 +449,7 @@ export function createPgBossQueue(options: PgBossQueueOptions) {
       if (job.data.orchestrator && job.data.runId) await clearWakePending(job.data.runId);
       return { job: "complete", delivery: "completed" };
     }
-    await continueMessage(job, timeoutSeconds);
+    await continueMessage(job, timeoutSeconds, signal);
     return { job: "settled", delivery: "completed" };
   }
 

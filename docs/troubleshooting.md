@@ -12,7 +12,7 @@ A configuration value is rejected (`ConfigError`, `packages/world-pgboss/src/con
 - `WORKFLOW_PGBOSS_MAX_POOL_SIZE`: the minimum is 4.
 - `WORKFLOW_PGBOSS_QUEUE_AUTH_KEY`: expected 43 base64url characters.
 - `WORKFLOW_PGBOSS_DEPLOYMENT_ID`: invalid characters, too long for the job prefix, or `postgres`.
-- `WORKFLOW_PGBOSS_ENCRYPTION_KEYS`: not a JSON array of `{ id, from, key }`, a key that is not 32 bytes of base64, a duplicate id or `from`. The message names the entry's id. `getEncryptionKeyForRun is also set` means the key list and a callback were both given: keep one.
+- `WORKFLOW_PGBOSS_ENCRYPTION_KEYS`: not a JSON array of `{ id, from, key }` (whitespace alone included), an empty list (`[]`: leave the variable unset to store data unencrypted), a key that is not 32 bytes of base64, a duplicate id or `from`. The message names the entry's id. `getEncryptionKeyForRun is also set` means the key list and a callback were both given: keep one.
 - `WORKFLOW_PGBOSS_DATA_RETENTION_DAYS` or `WORKFLOW_PGBOSS_METADATA_RETENTION_DAYS`: expected a positive number of days.
 - `WORKFLOW_POSTGRES_... is set but not read by this World`: an `@workflow/world-postgres` variable for encryption or retention is set without its `WORKFLOW_PGBOSS_*` counterpart. Rename it.
 

@@ -84,21 +84,26 @@ const keyEntry = z.object({
 /**
  * A JSON string from the environment, or the list itself as an option. The
  * resolver checks every entry; its messages name an entry's id, never a key.
+ * An empty list is refused: it would turn encryption off without a word,
+ * which leaving the setting out already does.
  */
 const encryptionKeys = z
-  .union([
-    z.string().transform((value, ctx): unknown => {
-      try {
-        return JSON.parse(value);
-      } catch {
-        ctx.addIssue({ code: "custom", message: KEY_LIST_REASON });
-        return z.NEVER;
-      }
-    }),
-    z.array(z.unknown()),
-  ])
+  .unknown()
+  .transform((value, ctx): unknown => {
+    if (typeof value !== "string") return value;
+    try {
+      return JSON.parse(value);
+    } catch {
+      ctx.addIssue({ code: "custom", message: KEY_LIST_REASON });
+      return z.NEVER;
+    }
+  })
   .pipe(z.array(keyEntry, { error: KEY_LIST_REASON }))
   .superRefine((entries, ctx) => {
+    if (entries.length === 0) {
+      ctx.addIssue({ code: "custom", message: "the key list is empty; leave it unset to store data unencrypted" });
+      return;
+    }
     try {
       createKeyListResolver(entries);
     } catch (error) {
@@ -255,7 +260,12 @@ export function resolveConfig(env: NodeJS.ProcessEnv, overrides: Partial<WorldCo
   for (const [upstream, own] of UPSTREAM_ONLY) {
     if (nonEmpty(env[upstream]) !== undefined && resolved[own] === undefined) {
       const variable = FIELDS[own].variable;
-      throw new ConfigError(variable, `${upstream} is set but not read by this World; set ${variable} instead`);
+      // Moving the keys to our variable would only meet the refusal below.
+      const advice =
+        own === "encryptionKeys" && resolved.getEncryptionKeyForRun !== undefined
+          ? "getEncryptionKeyForRun already gives the keys; remove it"
+          : `set ${variable} instead`;
+      throw new ConfigError(variable, `${upstream} is set but not read by this World; ${advice}`);
     }
   }
   if (resolved.encryptionKeys !== undefined && resolved.getEncryptionKeyForRun !== undefined) {

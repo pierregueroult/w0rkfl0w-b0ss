@@ -1,4 +1,5 @@
 import type { Job, JobAttempt, PgBoss } from "pg-boss";
+import { retryOnConnectionLoss } from "../vendor/world-postgres/transport-errors.js";
 
 /** `settled`: the handler already completed or moved the job itself (continuation, DLQ). */
 export type JobOutcome = "complete" | "settled";
@@ -17,7 +18,10 @@ export interface DispatcherOptions<T> {
   maxBatchSize?: number;
   /** Throwing fails the job, fenced by its claim; the signal ends when the claim does. */
   handle(job: Job<T>, signal: AbortSignal): Promise<JobOutcome>;
-  /** Fetch, heartbeat and settle errors; the dispatcher never throws them. */
+  /**
+   * Fetch, heartbeat and settle errors; the dispatcher never throws them. A settle that lost its
+   * connection is tried again for up to `heartbeatSeconds` before it is reported.
+   */
   onError(error: unknown): void;
 }
 
@@ -91,6 +95,22 @@ export function createDispatcher<T extends object>(options: DispatcherOptions<T>
   let retryAt: number | undefined;
   let dueRetries = 0;
   let interrupt: (() => void) | undefined;
+  /** Ends the settle retries of a stop() whose handlers outlived its timeout. */
+  let settleRetries = new AbortController();
+
+  /**
+   * Runs a settle again while PostgreSQL is out of reach (a restart, a failover), so the job does
+   * not wait for its claim to expire. Safe to repeat: every settle is fenced by its attempt, so a
+   * try that committed before its reply was lost makes the next one a no-op. Bounded by the
+   * heartbeat: by then the claim has lapsed and pg-boss retries the job anyway.
+   */
+  function settleSurvivingRestarts<R>(operation: () => Promise<R>): Promise<R> {
+    return retryOnConnectionLoss(operation, {
+      forMs: options.heartbeatSeconds * 1000,
+      signal: settleRetries.signal,
+      unref: true,
+    });
+  }
 
   function rouse(): void {
     const resume = interrupt;
@@ -156,9 +176,11 @@ export function createDispatcher<T extends object>(options: DispatcherOptions<T>
       finished = [];
       try {
         // oxlint-disable-next-line no-await-in-loop -- one complete at a time: the next batch gathers meanwhile
-        await boss.complete(
-          queue,
-          batch.map((entry) => entry.attempt),
+        await settleSurvivingRestarts(() =>
+          boss.complete(
+            queue,
+            batch.map((entry) => entry.attempt),
+          ),
         );
       } catch (error) {
         // The claims stay until they expire; pg-boss then retries the jobs.
@@ -192,7 +214,8 @@ export function createDispatcher<T extends object>(options: DispatcherOptions<T>
       outcome = await options.handle(job, claimed.controller.signal);
     } catch (error) {
       try {
-        await boss.fail(queue, claimed.attempt, { message: errorMessage(error) });
+        const message = errorMessage(error);
+        await settleSurvivingRestarts(() => boss.fail(queue, claimed.attempt, { message }));
       } catch (failError) {
         // The claim stays until it expires; pg-boss then retries the job.
         options.onError(failError);
@@ -316,6 +339,7 @@ export function createDispatcher<T extends object>(options: DispatcherOptions<T>
     start() {
       if (state.running) return;
       state.running = true;
+      settleRetries = new AbortController();
       scheduleHeartbeat(options.heartbeatSeconds * 500);
       loop = run();
     },
@@ -339,6 +363,7 @@ export function createDispatcher<T extends object>(options: DispatcherOptions<T>
       const allDone = () => Promise.all([...active.values()].map((a) => a.done)).then(() => undefined);
       await within(allDone(), timeoutMs);
       if (active.size > 0) {
+        settleRetries.abort();
         for (const a of active.values()) a.controller.abort(new Error("the dispatcher is stopping"));
         await within(allDone(), ABORT_GRACE_MS);
       }

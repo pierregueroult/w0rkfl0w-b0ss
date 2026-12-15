@@ -193,6 +193,40 @@ describe("resolveConfig", () => {
     expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
   });
 
+  test("an empty key list is refused instead of turning encryption off", () => {
+    const refusals = [
+      () => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: "[]" }),
+      () => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: " [ ] " }),
+      () => resolveConfig({ DATABASE_URL: URL }, { encryptionKeys: [] }),
+    ];
+    for (const refusal of refusals) {
+      const error = configErrorOf(refusal);
+      expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+      expect(error.message).toContain("empty");
+    }
+  });
+
+  test("a key list of only whitespace is refused as a malformed list", () => {
+    for (const value of ["   ", "\n\t"]) {
+      const error = configErrorOf(() => resolveConfig({ DATABASE_URL: URL, WORKFLOW_PGBOSS_ENCRYPTION_KEYS: value }));
+      expect(error.variable).toBe("WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+      expect(error.message).toContain("expected a JSON array");
+    }
+  });
+
+  test("an upstream key list next to a key callback is refused with advice to remove it", () => {
+    const error = configErrorOf(() =>
+      resolveConfig(
+        { DATABASE_URL: URL, WORKFLOW_POSTGRES_ENCRYPTION_KEYS: keyList(ROOT_KEY) },
+        { getEncryptionKeyForRun: async () => undefined },
+      ),
+    );
+    expect(error.message).toContain("WORKFLOW_POSTGRES_ENCRYPTION_KEYS");
+    expect(error.message).toContain("remove it");
+    expect(error.message).not.toContain("set WORKFLOW_PGBOSS_ENCRYPTION_KEYS");
+    expect(error.message).not.toContain(ROOT_KEY);
+  });
+
   test("an upstream-only variable is refused, naming both variables", () => {
     for (const [upstream, own, value] of [
       ["WORKFLOW_POSTGRES_ENCRYPTION_KEYS", "WORKFLOW_PGBOSS_ENCRYPTION_KEYS", keyList(ROOT_KEY)],
